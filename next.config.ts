@@ -18,6 +18,9 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_COMMIT: (process.env.SOURCE_COMMIT ?? "").slice(0, 7),
   },
   allowedDevOrigins: ["192.168.100.223", "localhost:3000"],
+  experimental: {
+    agentUpgrade: "security",
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

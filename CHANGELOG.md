@@ -2,6 +2,11 @@
 
 Newest first. Types: Added, Changed, Fixed. Tag each release `vX.Y.Z` (fix = patch, feature = minor, breaking = major).
 
+## 1.14.1 - 2026-12-05
+
+### Fixed
+- Upgraded Next.js from 16.4.3 to 16.5.0 to address a published security advisory, and set `experimental.agentUpgrade` to `"security"`.
+
 ## 1.14.0 - 2026-11-06
 
 ### Changed
