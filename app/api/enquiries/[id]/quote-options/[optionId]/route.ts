@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { revalidateEnquiryPages } from "@/lib/enquiries";
-import { parseQuoteOption, quoteOptionAccess } from "@/lib/quote-options";
+import { enquiryModesOf, parseQuoteOption, quoteOptionAccess } from "@/lib/quote-options";
 
 type Ctx = { params: Promise<{ id: string; optionId: string }> };
 
@@ -18,7 +18,7 @@ async function load(request: NextRequest, context: Ctx) {
 export async function PATCH(request: NextRequest, context: Ctx) {
   const found = await load(request, context);
   if (found.error !== undefined) return NextResponse.json({ error: found.error }, { status: found.status });
-  const parsed = await parseQuoteOption(await request.json().catch(() => ({})), found.enquiry.org_id, found.option.agent_id);
+  const parsed = await parseQuoteOption(await request.json().catch(() => ({})), found.enquiry.org_id, found.option.agent_id, enquiryModesOf(found.enquiry));
   if ("error" in parsed) return NextResponse.json({ error: parsed.error }, { status: 400 });
   await prisma.enquiryQuoteOption.update({ where: { id: found.option.id }, data: parsed.data });
   revalidateEnquiryPages();

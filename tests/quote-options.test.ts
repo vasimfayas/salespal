@@ -41,3 +41,11 @@ test("an option without an agent is titled so the history never reads 'Quote fro
   assert.equal(optionTitle({ agent: null }), "Option (no agent)");
   assert.equal(optionTitle({ agent: "Gulf" }), "Gulf");
 });
+
+test("an option's mode must be one of the enquiry's modes; none given means the main mode", async () => {
+  const { readOptionMode } = await import("../lib/quote-option-agent");
+  assert.equal(readOptionMode(undefined, ["sea", "air"]), null);
+  assert.equal(readOptionMode("", ["sea", "air"]), null);
+  assert.equal(readOptionMode("air", ["sea", "air"]), "air");
+  assert.equal(readOptionMode("land", ["sea", "air"]), "invalid");
+});

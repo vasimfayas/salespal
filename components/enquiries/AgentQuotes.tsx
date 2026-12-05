@@ -14,7 +14,7 @@ import { groupOptions, optionTitle } from "@/lib/quote-option-groups";
 import type { EnquiryListItem } from "@/types/enquiry";
 
 type Option = EnquiryListItem["quote_options"][number];
-type Draft = { id: number | null; agentId: string; lines: QuoteLineInput[] };
+type Draft = { id: number | null; agentId: string; mode: string; lines: QuoteLineInput[] };
 type AgentOption = { id: number; name: string; country: string | null; modes: string[]; is_top: boolean };
 
 const sameLines = (a: QuoteLine[], b: QuoteLine[]) =>
@@ -51,7 +51,7 @@ export function AgentQuotes({
   // Top agents first, then by name (the API's order).
   const [agents, setAgents] = useState<AgentOption[] | null>(null);
   const places = useLocations();
-  const [draft, setDraft] = useState<Draft | null>(() => (enquiry.quote_options.length ? null : { id: null, agentId: "", lines: [emptyQuoteLine()] }));
+  const [draft, setDraft] = useState<Draft | null>(() => (enquiry.quote_options.length ? null : { id: null, agentId: "", mode: enquiry.mode, lines: [emptyQuoteLine()] }));
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -67,13 +67,16 @@ export function AgentQuotes({
   }, [enquiry.company.id]);
 
   // An agent who replied to the rate request: their rate starts the first line's cost.
+  // The mode the agent was asked to price (a new option for them starts on it).
+  const replyMode = (agentId: string) => enquiry.agent_requests.find((r) => String(r.agent_id) === agentId)?.mode ?? enquiry.mode;
+  const modes = [enquiry.mode, ...enquiry.extra_modes.map((m) => m.mode)];
   const replyCost = (agentId: string) => enquiry.agent_requests.find((r) => String(r.agent_id) === agentId && r.cost !== null)?.cost ?? null;
   const pickAgent = (agentId: string) =>
     setDraft((d) => {
       if (!d) return d;
       const cost = replyCost(agentId);
       const untouched = d.lines.length === 1 && !d.lines[0].label && d.lines[0].cost === "" && d.lines[0].selling === "";
-      return { ...d, agentId, lines: untouched && cost !== null ? [{ label: "Freight", cost: String(cost), selling: "" }] : d.lines };
+      return { ...d, agentId, mode: d.id === null ? replyMode(agentId) : d.mode, lines: untouched && cost !== null ? [{ label: "Freight", cost: String(cost), selling: "" }] : d.lines };
     });
 
   async function saveDraft(e: React.FormEvent) {
@@ -82,7 +85,7 @@ export function AgentQuotes({
     setBusy("save");
     setError(null);
     try {
-      const body = { agent_id: draft.agentId ? Number(draft.agentId) : null, lines: quoteLinesPayload(draft.lines) };
+      const body = { agent_id: draft.agentId ? Number(draft.agentId) : null, mode: draft.mode, lines: quoteLinesPayload(draft.lines) };
       const base = `/api/enquiries/${enquiry.id}/quote-options`;
       const res = draft.id ? await send(`${base}/${draft.id}`, "PATCH", body) : await send(base, "POST", body);
       const lines = body.lines;
@@ -91,7 +94,7 @@ export function AgentQuotes({
         id: draft.id ?? res.option.id,
         agent_id: body.agent_id,
         agent: body.agent_id === null ? null : agents?.find((a) => a.id === body.agent_id)?.name ?? options.find((o) => o.id === draft.id)?.agent ?? "Agent",
-        mode: options.find((o) => o.id === draft.id)?.mode ?? null,
+        mode: body.mode,
         lines,
         cost,
         selling,
@@ -177,6 +180,19 @@ export function AgentQuotes({
               )}
             </select>
           </label>
+          {modes.length > 1 && (
+            <label className="block">
+              <span className={labelClass}>Mode</span>
+              <select value={draft.mode} onChange={(e) => setDraft({ ...draft, mode: e.target.value })} className={cn(controlBase, controlHeight, "cursor-pointer capitalize")}>
+                {modes.map((m) => (
+                  <option key={m} value={m}>
+                    {titleCase(m)}
+                    {m === enquiry.mode ? " (main)" : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <QuoteLinesField lines={draft.lines} onChange={(lines) => setDraft({ ...draft, lines })} required />
         </DialogBody>
         <DialogFooter>
@@ -200,7 +216,7 @@ export function AgentQuotes({
           <div key={g.agentId ?? "none"} className="space-y-2">
             <div className="flex items-center justify-between gap-2 border-b border-border pb-1">
               <h3 className="text-sm font-semibold text-foreground">{g.agent ?? "No agent yet"}</h3>
-              <Button type="button" variant="ghost" size="sm" onClick={() => setDraft({ id: null, agentId: g.agentId ? String(g.agentId) : "", lines: [emptyQuoteLine()] })}>
+              <Button type="button" variant="ghost" size="sm" onClick={() => setDraft({ id: null, agentId: g.agentId ? String(g.agentId) : "", mode: replyMode(g.agentId ? String(g.agentId) : ""), lines: [emptyQuoteLine()] })}>
                 <Plus /> Add option
               </Button>
             </div>
@@ -211,6 +227,9 @@ export function AgentQuotes({
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <h4 className="flex items-center gap-2 text-sm font-semibold text-foreground">
                   Option {o.number}
+                  {modes.length > 1 && (
+                    <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold uppercase text-muted-foreground">{o.mode ?? enquiry.mode}</span>
+                  )}
                   {used && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-[11px] font-semibold text-primary-foreground">
                       <CheckCircle2 className="size-3" /> In use
@@ -224,7 +243,7 @@ export function AgentQuotes({
                     size="icon-sm"
                     aria-label={`Edit ${optionTitle(o)}`}
                     title="Edit"
-                    onClick={() => setDraft({ id: o.id, agentId: o.agent_id ? String(o.agent_id) : "", lines: o.lines.map((l) => ({ label: l.label, cost: String(l.cost), selling: String(l.selling) })) })}
+                    onClick={() => setDraft({ id: o.id, agentId: o.agent_id ? String(o.agent_id) : "", mode: o.mode ?? enquiry.mode, lines: o.lines.map((l) => ({ label: l.label, cost: String(l.cost), selling: String(l.selling) })) })}
                   >
                     <Pencil />
                   </Button>
@@ -280,10 +299,10 @@ export function AgentQuotes({
           </div>
         ))}
         <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="secondary" size="sm" onClick={() => setDraft({ id: null, agentId: "", lines: [emptyQuoteLine()] })}>
+          <Button type="button" variant="secondary" size="sm" onClick={() => setDraft({ id: null, agentId: "", mode: enquiry.mode, lines: [emptyQuoteLine()] })}>
             <Plus /> Add agent
           </Button>
-          <Button type="button" variant="ghost" size="sm" onClick={() => setDraft({ id: null, agentId: "", lines: [emptyQuoteLine()] })}>
+          <Button type="button" variant="ghost" size="sm" onClick={() => setDraft({ id: null, agentId: "", mode: enquiry.mode, lines: [emptyQuoteLine()] })}>
             <Plus /> Add option without agent
           </Button>
         </div>
