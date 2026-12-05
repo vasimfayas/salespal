@@ -15,6 +15,7 @@ import { packageLinesPayload } from "@/components/enquiries/CargoDimensionsField
 import { EnquiryForm, emptyEnquiryForm, enquiryFormFrom } from "@/components/enquiries/EnquiryForm";
 import { quoteLinesPayload } from "@/components/enquiries/QuoteLinesField";
 import { StatusBadge } from "@/components/shared/StatusBadge";
+import { ClientChoiceChip } from "@/components/enquiries/ClientChoiceChip";
 import { Button, buttonVariants } from "@/components/ui/Button";
 import { SimpleTooltip } from "@/components/ui/tooltip";
 import { FollowUpModal } from "@/components/enquiries/EnquiryFollowUpModals";
@@ -427,6 +428,7 @@ export function EnquiriesClient({
                       </td>
                       <td className="px-4 py-3 align-top">
                         <StatusBadge status={e.status} />
+                        <ClientChoiceChip enquiry={e} className="flex" />
                         <DetailsPendingChip pending={e.details_pending} className="flex w-fit" />
                         {e.order && (
                           <OrderChip id={e.order.id} jobNo={e.order.job_no} href={orderLink(e.order.id)} />
@@ -494,6 +496,7 @@ export function EnquiriesClient({
                     </div>
                     <div className="shrink-0 text-right">
                       <StatusBadge status={e.status} />
+                      <ClientChoiceChip enquiry={e} className="flex" />
                       {/* Plain text: the card is a button; the order link is in the detail panel it opens. */}
                       {e.order && <OrderChip id={e.order.id} jobNo={e.order.job_no} href={null} />}
                     </div>

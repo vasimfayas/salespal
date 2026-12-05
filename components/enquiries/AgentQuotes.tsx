@@ -230,6 +230,9 @@ export function AgentQuotes({
                   {modes.length > 1 && (
                     <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold uppercase text-muted-foreground">{o.mode ?? enquiry.mode}</span>
                   )}
+                  {enquiry.client_choice?.option_id === o.id && (
+                    <span className="rounded-full bg-success-soft px-2 py-0.5 text-[11px] font-semibold text-success-foreground">Client&apos;s choice</span>
+                  )}
                   {used && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-[11px] font-semibold text-primary-foreground">
                       <CheckCircle2 className="size-3" /> In use

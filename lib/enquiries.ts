@@ -16,6 +16,7 @@ import { isOwnerRole } from "@/lib/roles";
 import { enquiryNeedsApproval } from "@/lib/approvals";
 import { flaggedTaskWhere } from "@/lib/enquiry-follow-ups";
 import { readModeOption, sortModes } from "@/lib/enquiry-modes";
+import { clientChoiceOf } from "@/lib/client-quote";
 
 /** Salesmen: own. Managers: own + their salesmen's. Accountants / operations: their assigned companies'. Owner: all. */
 export async function enquiryScopeWhere(token: ScopedToken): Promise<Prisma.EnquiryWhereInput> {
@@ -44,6 +45,8 @@ const enquiryListInclude = () => ({
   agentRequests: { include: { agent: { select: { name: true, email: true } } }, orderBy: { sent_at: "desc" } },
   quoteOptions: { orderBy: { created_at: "asc" } },
   modeOptions: true,
+  // Only the latest acceptance, for the "Client chose" chip (indexed by enquiry_id).
+  clientQuotes: { where: { accepted_at: { not: null } }, orderBy: { accepted_at: "desc" }, take: 1, select: { options: true, accepted_option_id: true, accepted_at: true } },
 }) satisfies Prisma.EnquiryInclude;
 
 type EnquiryWithList = Prisma.EnquiryGetPayload<{ include: ReturnType<typeof enquiryListInclude> }>;
@@ -70,6 +73,7 @@ function toListItem(e: EnquiryWithList): EnquiryListItem {
     mode: e.mode,
     direction: e.direction,
     extra_modes: sortModes(e.modeOptions.map(readModeOption)),
+    client_choice: clientChoiceOf(e.clientQuotes[0]),
     from: e.from,
     to: e.to,
     collection_address: e.collection_address,

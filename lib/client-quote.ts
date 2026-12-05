@@ -83,3 +83,10 @@ export function readClientQuoteOptions(value: unknown): ClientQuoteOption[] {
   if (!Array.isArray(value)) return [];
   return value.filter((o): o is ClientQuoteOption => !!o && typeof o === "object" && Number.isInteger(o.option_id) && Array.isArray(o.lines));
 }
+
+/** "Client chose Option 2 · Sea": the accepted option of the enquiry's latest accepted quote, or null. */
+export function clientChoiceOf(q: { options: unknown; accepted_option_id: number | null; accepted_at: Date | null } | undefined) {
+  if (!q?.accepted_at) return null;
+  const o = (Array.isArray(q.options) ? q.options : []).find((x) => x?.option_id === q.accepted_option_id);
+  return o ? { option_id: o.option_id as number, number: o.number as number, mode: o.mode as string, at: q.accepted_at.toISOString() } : null;
+}

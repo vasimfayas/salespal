@@ -7,6 +7,7 @@ import { ArrowRight, ExternalLink, MessageSquareText, Pencil } from "lucide-reac
 import { EnquiryStageActions, type Action } from "@/components/enquiries/EnquiryStageActions";
 import { EnquiryPdfButton } from "@/components/enquiries/EnquiryPdfButton";
 import { StatusBadge } from "@/components/shared/StatusBadge";
+import { ClientChoiceChip } from "@/components/enquiries/ClientChoiceChip";
 import { Button } from "@/components/ui/Button";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { cn, formatAmount, formatDate, formatDateTime, formatQuantity, titleCase } from "@/lib/utils";
@@ -85,6 +86,7 @@ export function EnquiryDetailSheet({
                   <CopyRefButton value={e.ref} />
                 </span>
                 <StatusBadge status={e.status} />
+                <ClientChoiceChip enquiry={e} className="mt-0" />
                 <ApprovalChip enquiry={e} className="mt-0" />
                 <DetailsPendingChip pending={e.details_pending} className="mt-0" />
                 {!canFollowUp && <PriorityFlag priority={e.priority} />}

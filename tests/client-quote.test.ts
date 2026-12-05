@@ -83,3 +83,11 @@ test("client quote link: replaced, expired (after the valid day), accepted or cl
   assert.equal(clientQuoteProblem({ ...open, accepted_at: new Date() }, "quoted", lastDay), "You've already accepted an option.");
   assert.equal(clientQuoteProblem(open, "confirmed", lastDay), "This quote is no longer open.");
 });
+
+test("client choice comes from the accepted option of the latest accepted quote", async () => {
+  const { clientChoiceOf } = await import("../lib/client-quote");
+  const options = [{ option_id: 7, number: 1, mode: "sea" }, { option_id: 8, number: 2, mode: "air" }];
+  assert.deepEqual(clientChoiceOf({ options, accepted_option_id: 8, accepted_at: new Date("2026-12-06T10:00:00Z") }), { option_id: 8, number: 2, mode: "air", at: "2026-12-06T10:00:00.000Z" });
+  assert.equal(clientChoiceOf(undefined), null);
+  assert.equal(clientChoiceOf({ options, accepted_option_id: 99, accepted_at: new Date() }), null);
+});

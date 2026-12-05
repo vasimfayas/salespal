@@ -321,6 +321,8 @@ export type EnquiryListItem = {
   direction: string | null;
   /** Other modes the client wants priced, each with its own route, job ref and equipment (sea, air, land order). */
   extra_modes: ExtraMode[];
+  /** The option the client accepted on their latest quote link ("Client chose Option 2 · Sea"), or null. */
+  client_choice: { option_id: number; number: number; mode: string; at: string } | null;
   from: string;
   to: string;
   /** Pickup / collection address. */
