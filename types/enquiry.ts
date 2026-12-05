@@ -39,6 +39,9 @@ export const clearanceJobRefs: Record<string, JobRef> = { air: "ACLE", sea: "SCL
 export const isClearanceJobRef = (ref: string | null | undefined) => ref === "ACLE" || ref === "SCLE" || ref === "RCLE";
 
 export const enquiryDirections = ["import", "export"] as const;
+
+/** Clearance only on an import: the goods arrive here, so the origin (From) is optional; To is always needed. */
+export const fromIsOptional = (jobRef: string | null | undefined, direction: string | null | undefined) => isClearanceJobRef(jobRef) && direction === "import";
 export type EnquiryDirection = (typeof enquiryDirections)[number];
 
 /** Sea freight service: an FCL container type, or a non-container service. */

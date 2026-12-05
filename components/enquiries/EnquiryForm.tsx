@@ -35,6 +35,7 @@ import {
   isReefer,
   clearanceJobRefs,
   isClearanceJobRef,
+  fromIsOptional,
   seaContainerTypes,
   seaServiceTypeCodes,
   truckTypeLabels,
@@ -378,7 +379,7 @@ export function EnquiryForm({
         {/* 3 · Route */}
         <Section title="Route" hint="Pick a port or airport (search by name, code or country), or type any place.">
           <div className="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
-            <LocationPicker id="enq-from" label="From" required mode={form.mode} value={form.from} onChange={(from) => patch({ from })} placeholder="Origin port, airport or city" />
+            <LocationPicker id="enq-from" label={fromIsOptional(form.job_ref, form.direction) ? "From (optional)" : "From"} required={!fromIsOptional(form.job_ref, form.direction)} mode={form.mode} value={form.from} onChange={(from) => patch({ from })} placeholder="Origin port, airport or city" />
             <ArrowRight className="mb-3 hidden size-4 text-muted-foreground sm:block" aria-hidden />
             <LocationPicker id="enq-to" label="To" required mode={form.mode} value={form.to} onChange={(to) => patch({ to })} placeholder="Destination port, airport or city" />
           </div>

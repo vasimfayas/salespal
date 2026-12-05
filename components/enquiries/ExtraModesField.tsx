@@ -7,7 +7,7 @@ import { LocationPicker } from "@/components/enquiries/LocationPicker";
 import { JobRefSelect, ModeEquipmentFields, type EquipmentInput } from "@/components/enquiries/ModeEquipmentFields";
 import { useHomeRoute } from "@/hooks/useHomeRoute";
 import type { EnquiryCompany } from "@/types/company";
-import { clearanceJobRefs, isClearanceJobRef, isReefer, type ExtraMode } from "@/types/enquiry";
+import { clearanceJobRefs, fromIsOptional, isClearanceJobRef, isReefer, type ExtraMode } from "@/types/enquiry";
 
 /** An extra mode as typed: its own route, job ref and equipment (strings while editing; sent to the API as-is). */
 export type ExtraModeInput = EquipmentInput & { mode: string; from: string; to: string; job_ref: string };
@@ -118,7 +118,7 @@ function ExtraModeCard({
         </p>
       )}
       <div className="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
-        <LocationPicker id={`${id}-from`} label="From" required inline mode={m.mode} value={m.from} onChange={(from) => onChange({ from })} placeholder="Origin" />
+        <LocationPicker id={`${id}-from`} label={fromIsOptional(m.job_ref, direction) ? "From (optional)" : "From"} required={!fromIsOptional(m.job_ref, direction)} inline mode={m.mode} value={m.from} onChange={(from) => onChange({ from })} placeholder="Origin" />
         <ArrowRight className="mb-3 hidden size-4 text-muted-foreground sm:block" aria-hidden />
         <LocationPicker id={`${id}-to`} label="To" required inline mode={m.mode} value={m.to} onChange={(to) => onChange({ to })} placeholder="Destination" />
       </div>

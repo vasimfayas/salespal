@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { parseDateOnly } from "@/lib/salesman-targets";
 import { cargoTotals, packageTypes, DEFAULT_DIMENSION_UNIT, DEFAULT_WEIGHT_UNIT, isDimensionUnit, isWeightUnit, toKg, type WeightUnit, MAX_PACKAGE_LINES, round3, type CargoPackage, type DimensionUnit } from "@/lib/freight";
-import { enquiryDirections, enquiryModes, enquiryPaymentModes, gauges, incoterms, jobRefs, needsGauge, MAX_CONTAINERS_PER_TYPE, needsReeferTemp, primaryContainer, readContainers, firstReeferTemp, isReefer, REEFER_TEMP_MAX, REEFER_TEMP_MIN, seaContainerTypes, seaServiceTypes, truckTypes, type ContainerCount, type ExtraMode, type JobRef } from "@/types/enquiry";
+import { enquiryDirections, enquiryModes, enquiryPaymentModes, gauges, incoterms, jobRefs, needsGauge, MAX_CONTAINERS_PER_TYPE, needsReeferTemp, primaryContainer, readContainers, firstReeferTemp, isReefer, REEFER_TEMP_MAX, REEFER_TEMP_MIN, seaContainerTypes, seaServiceTypes, truckTypes, type ContainerCount, type ExtraMode, type JobRef, fromIsOptional } from "@/types/enquiry";
 
 /** What differs per transport mode: route, job ref and equipment. The main mode and each extra mode have one. */
 export type ModeDetails = ExtraMode;
@@ -105,7 +105,7 @@ function unNumbers(value: unknown): string | null | undefined {
  * Sea takes container counts (with a temperature per reefer) or another service type, plus a gauge for open tops;
  * land takes a truck type; fields that don't belong to the mode are cleared.
  */
-export function parseModeDetails(body: Record<string, unknown>): { data: ModeDetails } | { error: string } {
+export function parseModeDetails(body: Record<string, unknown>, direction: unknown = null): { data: ModeDetails } | { error: string } {
   const mode = String(body.mode ?? "");
   const from = String(body.from ?? "").trim();
   const to = String(body.to ?? "").trim();
@@ -120,7 +120,8 @@ export function parseModeDetails(body: Record<string, unknown>): { data: ModeDet
   const reeferTemp = containerTemp ?? (needsReeferTemp(mode, serviceType, truckType) ? Number(body.reefer_temp) : null);
 
   if (!enquiryModes.includes(mode as never)) return { error: "Invalid mode of transport" };
-  if (!from || !to) return { error: "From and To are required" };
+  if (!to && fromIsOptional(String(body.job_ref ?? ""), String(direction ?? ""))) return { error: "To is required" };
+  if (!to || (!from && !fromIsOptional(String(body.job_ref ?? ""), String(direction ?? "")))) return { error: "From and To are required" };
   if (!jobRefs.includes(body.job_ref as JobRef)) return { error: "Select a job ref" };
   if (containerList === undefined) return { error: `Container quantities must be whole numbers from 1 to ${MAX_CONTAINERS_PER_TYPE}` };
   if (parsedContainers === "temps") return { error: `Enter the temperature for each reefer container in °C (${REEFER_TEMP_MIN} to +${REEFER_TEMP_MAX})` };
@@ -150,13 +151,13 @@ const MAX_EXTRA_MODES = 2;
 const modeName = (mode: string) => mode.charAt(0).toUpperCase() + mode.slice(1);
 
 /** The other modes the client wants priced: none, or up to two, each different from the main mode and each other. */
-export function parseExtraModes(value: unknown, mainMode: string): { data: ModeDetails[] } | { error: string } {
+export function parseExtraModes(value: unknown, mainMode: string, direction: unknown = null): { data: ModeDetails[] } | { error: string } {
   if (value === undefined || value === null) return { data: [] };
   if (!Array.isArray(value)) return { error: "Invalid extra modes" };
   if (value.length > MAX_EXTRA_MODES) return { error: `Add at most ${MAX_EXTRA_MODES} other modes` };
   const list: ModeDetails[] = [];
   for (const raw of value) {
-    const parsed = parseModeDetails((raw ?? {}) as Record<string, unknown>);
+    const parsed = parseModeDetails((raw ?? {}) as Record<string, unknown>, direction);
     if ("error" in parsed) return { error: `${modeName(String(raw?.mode ?? "Extra mode"))}: ${parsed.error}` };
     if (parsed.data.mode === mainMode) return { error: `${modeName(mainMode)} is already the main mode` };
     if (list.some((m) => m.mode === parsed.data.mode)) return { error: `${modeName(parsed.data.mode)} is listed twice` };
@@ -187,9 +188,9 @@ export function parseEnquiryDetails(body: Record<string, unknown>): { data: Enqu
   const unNumber = isDg ? unNumbers(body.un_number) : null;
 
   if (!enquiryDate) return { error: "Invalid enquiry date" };
-  const modeDetails = parseModeDetails(body);
+  const modeDetails = parseModeDetails(body, direction);
   if ("error" in modeDetails) return modeDetails;
-  const extraModes = parseExtraModes(body.extra_modes, modeDetails.data.mode);
+  const extraModes = parseExtraModes(body.extra_modes, modeDetails.data.mode, direction);
   if ("error" in extraModes) return extraModes;
   if (direction !== null && !enquiryDirections.includes(direction as never)) return { error: "Choose import or export" };
   if (collectionAddress.length > 500) return { error: "Collection address is too long (500 characters max)" };

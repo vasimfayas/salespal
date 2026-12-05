@@ -1,7 +1,7 @@
 import { groupOptions } from "@/lib/quote-option-groups";
 import { withMode } from "@/lib/mode-view";
 import { readQuoteLines } from "@/lib/quote-lines";
-import { equipmentLabel, type EnquiryListItem } from "@/types/enquiry";
+import { equipmentLabel, routePlace, type EnquiryListItem } from "@/types/enquiry";
 import { currencyTypes } from "@/types/shipping-rate";
 
 /** One option as the client sees it: never cost, profit or the agent. */
@@ -40,8 +40,9 @@ export function buildClientQuoteSnapshot(enquiry: SnapshotEnquiry, optionIds: nu
       option_id: o.id,
       number: i + 1,
       mode: shown.mode,
-      from: shown.from,
-      to: shown.to,
+      // A clearance-only import may have no origin.
+      from: routePlace(shown.from),
+      to: routePlace(shown.to),
       equipment: equipmentLabel(shown) || null,
       lines,
       total: Math.round(lines.reduce((sum, l) => sum + l.selling, 0) * 100) / 100,
