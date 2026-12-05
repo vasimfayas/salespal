@@ -3,8 +3,9 @@
 import { cn } from "@/lib/utils";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, RefreshCw, Send, Tag, XCircle } from "lucide-react";
+import { CheckCircle2, FileText, RefreshCw, Send, Tag, XCircle } from "lucide-react";
 import { SendToAgentDialog } from "@/components/enquiries/SendToAgentDialog";
+import { SendQuoteDialog } from "@/components/enquiries/SendQuoteDialog";
 import { Button } from "@/components/ui/Button";
 import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { LostReasonDialog } from "@/components/shared/LostReasonDialog";
@@ -12,7 +13,7 @@ import { formatAmount } from "@/lib/utils";
 import { routePlace, type EnquiryListItem } from "@/types/enquiry";
 import { AgentQuotes } from "@/components/enquiries/AgentQuotes";
 
-export type Action = "send_agent" | "quote" | "requote" | "confirm" | "lose";
+export type Action = "send_agent" | "quote" | "requote" | "send_quote" | "confirm" | "lose";
 
 async function stage(id: number, body: Record<string, unknown>) {
   const res = await fetch(`/api/enquiries/${id}/stage`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -38,10 +39,10 @@ export function availableActions(status: string): Action[] {
     case "with_agent":
       return ["send_agent", "quote", "lose"];
     case "quoted":
-      return ["requote", "confirm", "lose"];
+      return ["requote", "send_quote", "confirm", "lose"];
     // The order was sent back: requote, or confirm again to reopen it as it was.
     case "revision_requested":
-      return ["requote", "confirm", "lose"];
+      return ["requote", "send_quote", "confirm", "lose"];
     default:
       return [];
   }
@@ -63,6 +64,7 @@ const META: Record<Action, { label: string; icon: typeof Tag }> = {
   send_agent: { label: "Send to agent", icon: Send },
   quote: { label: "Quote", icon: Tag },
   requote: { label: "Requote", icon: RefreshCw },
+  send_quote: { label: "Send to client", icon: FileText },
   confirm: { label: "Order", icon: CheckCircle2 },
   lose: { label: "Mark lost", icon: XCircle },
 };
@@ -109,7 +111,7 @@ export function EnquiryStageActions({
           <Button
             key={action}
             size={size}
-            variant={lose ? "ghost" : action === "confirm" || (only && action !== "send_agent") ? "primary" : "secondary"}
+            variant={lose ? "ghost" : action === "confirm" || (only && action !== "send_agent" && action !== "send_quote") ? "primary" : "secondary"}
             className={cn(
               lose && "text-danger-foreground hover:bg-danger-soft hover:text-danger-foreground",
               action === "confirm" && "bg-success text-white hover:bg-success/90 dark:text-foreground",
@@ -139,6 +141,12 @@ export function EnquiryStageActions({
       <SendToAgentDialog
         enquiry={enquiry}
         open={open === "send_agent"}
+        onClose={() => setOpen(null)}
+        onSent={() => router.refresh()}
+      />
+      <SendQuoteDialog
+        enquiry={enquiry}
+        open={open === "send_quote"}
         onClose={() => setOpen(null)}
         onSent={() => router.refresh()}
       />

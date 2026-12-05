@@ -1,8 +1,8 @@
-import { randomBytes } from "node:crypto";
 import { groupOptions } from "@/lib/quote-option-groups";
 import { withMode } from "@/lib/mode-view";
 import { readQuoteLines } from "@/lib/quote-lines";
 import { equipmentLabel, type EnquiryListItem } from "@/types/enquiry";
+import { currencyTypes } from "@/types/shipping-rate";
 
 /** One option as the client sees it: never cost, profit or the agent. */
 export type ClientQuoteOption = {
@@ -17,7 +17,8 @@ export type ClientQuoteOption = {
 };
 
 export const CLIENT_QUOTE_DEFAULT_DAYS = 14;
-export const newClientQuoteToken = () => randomBytes(24).toString("base64url");
+// Web crypto, so this file stays importable from client components (the dialog previews the snapshot).
+export const newClientQuoteToken = () => Buffer.from(crypto.getRandomValues(new Uint8Array(24))).toString("base64url");
 export const clientQuotePath = (token: string) => `/quote/${token}`;
 
 type SnapshotEnquiry = Pick<EnquiryListItem, "mode" | "from" | "to" | "service_type" | "truck_type" | "containers" | "extra_modes" | "quote_options">;
@@ -45,3 +46,25 @@ export function buildClientQuoteSnapshot(enquiry: SnapshotEnquiry, optionIds: nu
     };
   });
 }
+
+const MODE_NAME: Record<string, string> = { sea: "Sea", air: "Air", land: "Road" };
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const money = (currency: string, n: number) => `${currency} ${new Intl.NumberFormat("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n)}`;
+
+/** Body of "Send quote to client" / "Download PDF" (`needsEmail` false for the download). `today` is YYYY-MM-DD. */
+export function parseClientQuoteRequest(body: Record<string, unknown>, today: string, needsEmail: boolean) {
+  const optionIds = [...new Set((Array.isArray(body.option_ids) ? body.option_ids : []).map(Number).filter((n) => Number.isInteger(n) && n > 0))];
+  const currency = String(body.currency ?? "");
+  const validUntil = String(body.valid_until ?? "");
+  const email = String(body.email ?? "").trim();
+  if (!optionIds.length) return { error: "Pick at least one option" } as const;
+  if (!(currencyTypes as readonly string[]).includes(currency)) return { error: "Pick a currency" } as const;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(validUntil) || Number.isNaN(Date.parse(validUntil))) return { error: "Enter the valid until date" } as const;
+  if (validUntil < today) return { error: "Valid until must be today or later" } as const;
+  if (needsEmail && (!EMAIL.test(email) || email.length > 254)) return { error: "Enter a valid email address" } as const;
+  return { data: { option_ids: optionIds, currency, valid_until: validUntil, email } } as const;
+}
+
+/** One line per option for the email's {{options}}. */
+export const clientQuoteSummary = (options: ClientQuoteOption[], currency: string) =>
+  options.map((o) => `Option ${o.number} · ${MODE_NAME[o.mode] ?? o.mode}, ${o.from} → ${o.to}: ${money(currency, o.total)}`).join("\n");

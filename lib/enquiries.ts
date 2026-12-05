@@ -48,6 +48,12 @@ const enquiryListInclude = () => ({
 
 type EnquiryWithList = Prisma.EnquiryGetPayload<{ include: ReturnType<typeof enquiryListInclude> }>;
 
+/** One enquiry as a list item, if it's in the user's scope (dialogs that need the same shape the list shows). */
+export async function findEnquiryItem(token: ScopedToken, id: number): Promise<EnquiryListItem | null> {
+  const e = await prisma.enquiry.findFirst({ where: { AND: [{ id }, await enquiryScopeWhere(token)] }, include: enquiryListInclude() });
+  return e ? toListItem(e) : null;
+}
+
 const STATUSES: readonly EnquiryStatus[] = enquiryStatuses;
 
 function toListItem(e: EnquiryWithList): EnquiryListItem {

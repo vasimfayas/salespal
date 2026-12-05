@@ -1,6 +1,6 @@
 /** Email templates: built-in wording, placeholders and rendering. Pure, safe on client and server. */
 
-export const EMAIL_TEMPLATE_KEYS = ["agent_rate_request", "client_enquiry_form"] as const;
+export const EMAIL_TEMPLATE_KEYS = ["agent_rate_request", "client_enquiry_form", "client_quote"] as const;
 export type EmailTemplateKey = (typeof EMAIL_TEMPLATE_KEYS)[number];
 export type EmailTemplate = { subject: string; body: string };
 
@@ -28,6 +28,12 @@ export const emailTemplateMeta: Record<EmailTemplateKey, { label: string; descri
     description: "Sent to a client with the link to fill in and sign their enquiry form.",
     linkLabel: "Fill in the enquiry form",
     placeholders: COMMON,
+  },
+  client_quote: {
+    label: "Quotation to client",
+    description: "Sent to a client with the quote options (PDF attached) and a link to accept one.",
+    linkLabel: "View and accept the quote",
+    placeholders: [...COMMON, { token: "options", hint: "Short list of the options offered" }],
   },
 };
 
@@ -64,6 +70,25 @@ The link works for {{valid_days}} days. We'll send you a quote once we receive i
 
 {{logo}}`,
   },
+  client_quote: {
+    subject: "Quotation {{ref}} — {{company}}",
+    body: `{{greeting}}
+
+Thank you for your enquiry. Here is our quotation {{ref}}:
+
+{{options}}
+
+The full quotation is attached. Open the link to accept the option you prefer:
+
+{{link}}
+
+The quote is valid for {{valid_days}} days.
+
+{{sender}}
+{{company}}
+
+{{logo}}`,
+  },
 };
 
 export type EmailVars = {
@@ -77,6 +102,8 @@ export type EmailVars = {
   logo_src?: string | null;
   /** Label / value rows for {{shipment}}. */
   shipment?: [string, string][];
+  /** One line per option for {{options}} (client quote). */
+  options?: string;
 };
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -97,6 +124,7 @@ export function renderEmail(key: EmailTemplateKey, t: EmailTemplate, v: EmailVar
     valid_days: String(v.valid_days),
     logo: "",
     shipment: (v.shipment ?? []).map(([k, val]) => `${k}: ${val}`).join("\n"),
+    options: v.options ?? "",
   };
   const fill = (s: string, map: Record<string, string>) => s.replace(TOKEN, (m, k) => (k in map ? map[k] : m));
   const htmlMap = Object.fromEntries(Object.entries(plain).map(([k, val]) => [k, esc(val)]));

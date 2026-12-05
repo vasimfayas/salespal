@@ -46,3 +46,28 @@ test("quotation PDF is a PDF with the options on it", async () => {
   assert.equal(new TextDecoder().decode(bytes.slice(0, 4)), "%PDF");
   assert.ok((await PDFDocument.load(bytes)).getPageCount() >= 1);
 });
+
+test("client quote email has the accept link and the options", async () => {
+  const { renderEmail, EMAIL_DEFAULTS } = await import("../lib/email-templates");
+  const mail = renderEmail("client_quote", EMAIL_DEFAULTS.client_quote, { company: "Acme", ref: "ACM-00019", sender: "Sara", link: "https://x.test/quote/abc", valid_days: 14, options: "Option 1 · Sea: QAR 700.00" });
+  assert.ok(mail.html.includes("https://x.test/quote/abc"));
+  assert.ok(mail.text.includes("Option 1 · Sea: QAR 700.00"));
+  assert.equal(mail.subject, "Quotation ACM-00019 — Acme");
+});
+
+test("client quote request: currency from the list, a date from today, a valid email", async () => {
+  const { parseClientQuoteRequest } = await import("../lib/client-quote");
+  const ok = { option_ids: [7, "8"], currency: "QAR", valid_until: "2026-12-19", email: "a@b.com" };
+  assert.deepEqual(parseClientQuoteRequest(ok, "2026-12-05", true), { data: { option_ids: [7, 8], currency: "QAR", valid_until: "2026-12-19", email: "a@b.com" } });
+  assert.deepEqual(parseClientQuoteRequest({ ...ok, currency: "XYZ" }, "2026-12-05", true), { error: "Pick a currency" });
+  assert.deepEqual(parseClientQuoteRequest({ ...ok, valid_until: "2026-12-04" }, "2026-12-05", true), { error: "Valid until must be today or later" });
+  assert.deepEqual(parseClientQuoteRequest({ ...ok, email: "nope" }, "2026-12-05", true), { error: "Enter a valid email address" });
+  assert.deepEqual(parseClientQuoteRequest({ ...ok, email: "" }, "2026-12-05", false), { data: { option_ids: [7, 8], currency: "QAR", valid_until: "2026-12-19", email: "" } });
+});
+
+test("options summary for the email lists each option's mode, route and total", async () => {
+  const { clientQuoteSummary } = await import("../lib/client-quote");
+  const snap = buildClientQuoteSnapshot(enquiry, [7]);
+  assert.ok(Array.isArray(snap));
+  assert.equal(clientQuoteSummary(snap, "QAR"), "Option 1 · Sea, Qingdao → Hamad Port: QAR 700.00");
+});
