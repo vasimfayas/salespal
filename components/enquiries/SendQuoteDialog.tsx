@@ -32,7 +32,10 @@ export function SendQuoteDialog({ enquiry, open, onClose, onSent }: { enquiry: E
 
 function SendQuoteBody({ enquiry, onClose, onSent }: { enquiry: EnquiryListItem; onClose: () => void; onSent: () => void }) {
   const groups = useMemo(() => groupOptions(enquiry.quote_options, []), [enquiry.quote_options]);
-  const [selected, setSelected] = useState<Set<number>>(() => new Set(enquiry.selected_quote_option_id ? [enquiry.selected_quote_option_id] : []));
+  // The option in use; before one is used, every saved option (the client picks).
+  const [selected, setSelected] = useState<Set<number>>(
+    () => new Set(enquiry.selected_quote_option_id ? [enquiry.selected_quote_option_id] : enquiry.quote_options.map((o) => o.id)),
+  );
   const [currency, setCurrency] = useState("QAR");
   const [validUntil, setValidUntil] = useState(() => isoDate(new Date(Date.now() + CLIENT_QUOTE_DEFAULT_DAYS * 86_400_000)));
   const [email, setEmail] = useState(enquiry.client_form?.email ?? "");
