@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getTokenUserId, hasRole } from "@/lib/scoping";
 import { enquiryScopeWhere } from "@/lib/enquiries";
 import { agentEnquirySelect, agentShipmentRows, AGENT_LINK_VALID_DAYS } from "@/lib/enquiry-agent";
+import { withMode } from "@/lib/mode-view";
 import { EMAIL_DEFAULTS, isTemplateKey, templateProblem } from "@/lib/email-templates";
 import { EMAIL_TEMPLATE_EDITOR_ROLES, getEmailTemplate } from "@/lib/email-templates-db";
 import { companyLogoUrl } from "@/types/company";
@@ -27,10 +28,10 @@ export async function GET(request: NextRequest) {
   let context = null;
   if (Number.isInteger(enquiryId) && enquiryId > 0) {
     const [enquiry, sender] = await Promise.all([
-      prisma.enquiry.findFirst({ where: { AND: [{ id: enquiryId }, await enquiryScopeWhere(token)] }, select: agentEnquirySelect }),
+      prisma.enquiry.findFirst({ where: { AND: [{ id: enquiryId }, await enquiryScopeWhere(token)] }, select: { ...agentEnquirySelect, modeOptions: true } }),
       prisma.user.findUnique({ where: { id: getTokenUserId(token) }, select: { name: true } }),
     ]);
-    if (enquiry) context = { company: enquiry.organization.name, ref: enquiryRef(enquiry.id, enquiry.organization.prefix), sender: sender?.name ?? "", logo_src: companyLogoUrl(enquiry.organization), shipment: agentShipmentRows(enquiry), valid_days: AGENT_LINK_VALID_DAYS };
+    if (enquiry) context = { company: enquiry.organization.name, ref: enquiryRef(enquiry.id, enquiry.organization.prefix), sender: sender?.name ?? "", logo_src: companyLogoUrl(enquiry.organization), shipment: agentShipmentRows(withMode(enquiry, enquiry.modeOptions.find((m) => m.mode === q.get("mode") && m.mode !== enquiry.mode))), valid_days: AGENT_LINK_VALID_DAYS };
   }
   return NextResponse.json({ template, default: EMAIL_DEFAULTS[key], context });
 }

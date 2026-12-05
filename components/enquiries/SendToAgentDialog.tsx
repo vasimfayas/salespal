@@ -7,6 +7,7 @@ import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui
 import { EmailTemplateEditor } from "@/components/email/EmailTemplateEditor";
 import { CopyLinkButton } from "@/components/enquiries/SendToClientDialog";
 import { agentMatchesRoute, agentNetworks } from "@/lib/agents";
+import { withMode } from "@/lib/mode-view";
 import { useLocations } from "@/hooks/useLocations";
 import { useEmailJobs } from "@/hooks/useEmailJobs";
 import { templateProblem, type EmailTemplate, type EmailVars } from "@/lib/email-templates";
@@ -35,10 +36,13 @@ export function SendToAgentDialog({ enquiry, open, onClose, onSent }: { enquiry:
   const [draft, setDraft] = useState<EmailTemplate | null>(null);
   const [mailContext, setMailContext] = useState<MailContext | null>(null);
   const [loadingMail, setLoadingMail] = useState(false);
+  // Which mode the agents are asked to price: the main one or an extra mode ("Also quote").
+  const [mode, setMode] = useState(enquiry.mode);
+  const shown = useMemo(() => withMode(enquiry, enquiry.extra_modes.find((m) => m.mode === mode && m.mode !== enquiry.mode)), [enquiry, mode]);
   const emailState = useEmailJobs((results ?? []).map((r) => r.email_job_id));
 
   const places = useLocations();
-  const suggested = useMemo(() => (places ? (agents ?? []).filter((a) => agentMatchesRoute(a, enquiry, places)) : []), [agents, enquiry, places]);
+  const suggested = useMemo(() => (places ? (agents ?? []).filter((a) => agentMatchesRoute(a, shown, places)) : []), [agents, shown, places]);
 
   useEffect(() => {
     if (!open || agents) return;
@@ -94,7 +98,7 @@ export function SendToAgentDialog({ enquiry, open, onClose, onSent }: { enquiry:
     if (saved) return;
     setLoadingMail(true);
     try {
-      const res = await fetch(`/api/email-templates?org_id=${enquiry.company.id}&key=agent_rate_request&enquiry_id=${enquiry.id}`);
+      const res = await fetch(`/api/email-templates?org_id=${enquiry.company.id}&key=agent_rate_request&enquiry_id=${enquiry.id}&mode=${mode}`);
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.template) throw new Error(data.error || "Couldn't load the email");
       setSaved({ subject: data.template.subject, body: data.template.body });
@@ -131,7 +135,7 @@ export function SendToAgentDialog({ enquiry, open, onClose, onSent }: { enquiry:
       const res = await fetch(`/api/enquiries/${enquiry.id}/send-to-agent`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ agent_ids: [...selected], ...(edited ? draft : {}) }),
+        body: JSON.stringify({ agent_ids: [...selected], mode, ...(edited ? draft : {}) }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.results) throw new Error(data.error || `Couldn't send to the agents (server error ${res.status}). Please try again.`);
@@ -168,7 +172,7 @@ export function SendToAgentDialog({ enquiry, open, onClose, onSent }: { enquiry:
     );
   };
 
-  const route = `${titleCase(enquiry.mode)} · ${enquiry.from} → ${enquiry.to}`;
+  const route = `${titleCase(shown.mode)} · ${shown.from} → ${shown.to}`;
   const states = (results ?? []).map((r) => emailState(r.email_job_id));
   const emailedCount = states.filter((s) => s === "sent").length;
   const waiting = states.filter((s) => s === "queued").length;
@@ -230,6 +234,35 @@ export function SendToAgentDialog({ enquiry, open, onClose, onSent }: { enquiry:
           ) : (
             <form onSubmit={submit}>
               <DialogBody className={cn("space-y-3", step === "review" && "hidden")}>
+                {enquiry.extra_modes.length > 0 && (
+                  <div role="radiogroup" aria-label="Mode to price" className="flex flex-wrap gap-1 rounded-control bg-muted p-1">
+                    {[enquiry.mode, ...enquiry.extra_modes.map((m) => m.mode)].map((m) => (
+                      <label
+                        key={m}
+                        className={cn(
+                          "flex cursor-pointer items-center rounded-lg px-3 py-1.5 text-sm font-semibold capitalize transition has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/25",
+                          mode === m ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
+                        )}
+                      >
+                        <input
+                          type="radio"
+                          name="agent-mode"
+                          value={m}
+                          checked={mode === m}
+                          onChange={() => {
+                            setMode(m);
+                            // Suggest the agents for this mode's route again, and reload the preview for its shipment.
+                            setSeeded(false);
+                            setSaved(null);
+                            setDraft(null);
+                          }}
+                          className="sr-only"
+                        />
+                        {m}
+                      </label>
+                    ))}
+                  </div>
+                )}
                 {error && (
                   <p role="alert" className="rounded-control bg-danger-soft px-3 py-2 text-sm font-medium text-danger-foreground">
                     {error}

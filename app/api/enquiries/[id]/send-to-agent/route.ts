@@ -8,6 +8,7 @@ import { getEmailTemplate } from "@/lib/email-templates-db";
 import { templateProblem } from "@/lib/email-templates";
 import { enquiryRef } from "@/types/enquiry";
 import { agentForOrgWhere } from "@/lib/agents";
+import { withMode } from "@/lib/mode-view";
 
 /** Statuses an enquiry can be sent to an agent from (again, to ask another agent). */
 const SENDABLE = ["inquiry_received", "with_agent"];
@@ -33,11 +34,16 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
 
   const enquiry = await prisma.enquiry.findFirst({
     where: { AND: [{ id: Number((await context.params).id) }, await enquiryScopeWhere(token)] },
-    select: { ...agentEnquirySelect, org_id: true, status: true, details_pending: true },
+    select: { ...agentEnquirySelect, org_id: true, status: true, details_pending: true, modeOptions: true },
   });
   if (!enquiry) return NextResponse.json({ error: "Enquiry not found" }, { status: 404 });
   if (enquiry.details_pending) return NextResponse.json({ error: "Fill in the full enquiry details before sending it to agents" }, { status: 409 });
   if (!SENDABLE.includes(enquiry.status)) return NextResponse.json({ error: "Only an enquiry that isn't quoted yet can be sent to an agent" }, { status: 409 });
+  // Which mode to ask for: the main one, or an extra mode (its own route, job ref and equipment over the shared cargo).
+  const mode = typeof body.mode === "string" && body.mode ? body.mode : enquiry.mode;
+  const extra = mode === enquiry.mode ? undefined : enquiry.modeOptions.find((m) => m.mode === mode);
+  if (mode !== enquiry.mode && !extra) return NextResponse.json({ error: "That mode isn't on this enquiry" }, { status: 400 });
+  const shown = withMode(enquiry, extra);
 
   const found = await prisma.agent.findMany({ where: { id: { in: ids }, ...agentForOrgWhere(enquiry.org_id) } });
   const locked = found.filter((a) => a.locked);
@@ -56,10 +62,10 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
   const userId = getTokenUserId(token);
   const tokens = new Map(agents.map((a) => [a.id, newAgentToken()]));
   const sender = await prisma.$transaction(async (tx) => {
-    await tx.enquiryAgentRequest.createMany({ data: agents.map((a) => ({ enquiry_id: enquiry.id, agent_id: a.id, token: tokens.get(a.id)!, sent_by_id: userId })) });
+    await tx.enquiryAgentRequest.createMany({ data: agents.map((a) => ({ enquiry_id: enquiry.id, agent_id: a.id, mode, token: tokens.get(a.id)!, sent_by_id: userId })) });
     if (enquiry.status !== "with_agent") await tx.enquiry.update({ where: { id: enquiry.id }, data: { status: "with_agent" } });
     await tx.enquiryEvent.create({
-      data: { enquiry_id: enquiry.id, action: "sent_to_agent", from_status: enquiry.status, to_status: "with_agent", note: `Sent to ${agents.map((a) => `${a.name} (${a.email})`).join(", ")}`, created_by_id: userId },
+      data: { enquiry_id: enquiry.id, action: "sent_to_agent", from_status: enquiry.status, to_status: "with_agent", note: `Sent to ${agents.map((a) => `${a.name} (${a.email})`).join(", ")}${extra ? ` for ${mode}` : ""}`, created_by_id: userId },
     });
     return tx.user.findUniqueOrThrow({ where: { id: userId }, select: { name: true } });
   });
@@ -71,7 +77,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
   for (const agent of agents) {
     const agentToken = tokens.get(agent.id)!;
     const url = agentQuoteUrl(agentToken, request);
-    const emailJobId = await sendAgentRequestEmail({ to: [agent.email, ...agent.extra_emails].join(", "), template, contactName: agent.contact_person, ref, enquiry, senderName: sender.name, url });
+    const emailJobId = await sendAgentRequestEmail({ to: [agent.email, ...agent.extra_emails].join(", "), template, contactName: agent.contact_person, ref, enquiry: shown, senderName: sender.name, url });
     results.push({ agent: agent.name, email: agent.email, url, path: agentQuotePath(agentToken), email_job_id: emailJobId });
   }
   return NextResponse.json({ ref, results, skipped_locked: locked.map((a) => a.name) }, { status: 201 });

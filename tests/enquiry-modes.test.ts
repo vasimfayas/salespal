@@ -39,3 +39,17 @@ test("an extra mode with options can't be removed; one without options can", asy
   assert.equal(removedModeInUse(["air"], [], [null]), null);
   assert.equal(removedModeInUse(["air", "land"], ["air"], ["air"]), null);
 });
+
+test("withMode shows the enquiry through an extra mode: its route and equipment, the shared cargo kept", async () => {
+  const { withMode } = await import("../lib/enquiry-modes");
+  const sea = { mode: "sea", from: "Qingdao", to: "Hamad Port", job_ref: "SIFL", service_type: "40hc", containers: [{ type: "40hc", qty: 2 }], reefer_temp: null, gauge: null, truck_type: null, actual_weight: 900, packages: [{ length: 1, width: 1, height: 1, qty: 3 }] };
+  const airMode = { mode: "air", from: "Beijing", to: "Hamad International Airport", job_ref: "AIGN", service_type: null, containers: null, reefer_temp: null, gauge: null, truck_type: null };
+  const air = withMode(sea, airMode);
+  assert.equal(air.mode, "air");
+  assert.equal(air.to, "Hamad International Airport");
+  assert.equal(air.service_type, null);
+  assert.equal(air.containers, null);
+  assert.equal(air.actual_weight, 900);
+  assert.deepEqual(air.packages, sea.packages);
+  assert.equal(withMode(sea, undefined), sea);
+});

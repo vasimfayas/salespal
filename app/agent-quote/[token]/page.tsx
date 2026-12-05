@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { CheckCircle2, LinkIcon } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { agentEnquirySelect, agentLinkExpired, agentShipmentRows } from "@/lib/enquiry-agent";
+import { withMode } from "@/lib/mode-view";
 import { AgentQuoteForm } from "@/components/agents/AgentQuoteForm";
 import { CompanyLogo } from "@/components/companies/CompanyLogo";
 import { companyLogoUrl } from "@/types/company";
@@ -16,7 +17,7 @@ export default async function AgentQuotePage({ params }: { params: Promise<{ tok
   const { token } = await params;
   const request = await prisma.enquiryAgentRequest.findUnique({
     where: { token },
-    select: { sent_at: true, cost: true, replied_at: true, agent: { select: { name: true } }, enquiry: { select: { ...agentEnquirySelect, status: true } } },
+    select: { sent_at: true, cost: true, replied_at: true, mode: true, agent: { select: { name: true } }, enquiry: { select: { ...agentEnquirySelect, status: true, modeOptions: true } } },
   });
   const valid = request && (request.replied_at || !agentLinkExpired(request.sent_at));
   const open = request && ["inquiry_received", "with_agent"].includes(request.enquiry.status);
@@ -44,7 +45,7 @@ export default async function AgentQuotePage({ params }: { params: Promise<{ tok
             <section aria-label="Shipment details" className="overflow-hidden rounded-card border border-border bg-card shadow-card">
               <h2 className="border-b border-border px-5 py-3 text-sm font-semibold text-foreground">Shipment</h2>
               <dl className="divide-y divide-border text-sm">
-                {agentShipmentRows(request.enquiry).map(([k, v]) => (
+                {agentShipmentRows(withMode(request.enquiry, request.enquiry.modeOptions.find((m) => m.mode === request.mode && m.mode !== request.enquiry.mode))).map(([k, v]) => (
                   <div key={k} className="grid gap-1 px-5 py-2.5 sm:grid-cols-[12rem_minmax(0,1fr)]">
                     <dt className="text-muted-foreground">{k}</dt>
                     <dd className="whitespace-pre-line text-foreground">{v}</dd>

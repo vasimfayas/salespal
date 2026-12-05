@@ -25,3 +25,6 @@ export function readModeOption(row: {
     containers: containers.length ? containers : null, reefer_temp: row.reefer_temp?.toNumber() ?? null, gauge: row.gauge, truck_type: row.truck_type,
   };
 }
+
+
+export { withMode } from "@/lib/mode-view";
