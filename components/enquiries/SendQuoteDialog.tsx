@@ -38,7 +38,7 @@ function SendQuoteBody({ enquiry, onClose, onSent }: { enquiry: EnquiryListItem;
   );
   const [currency, setCurrency] = useState("QAR");
   const [validUntil, setValidUntil] = useState(() => isoDate(new Date(Date.now() + CLIENT_QUOTE_DEFAULT_DAYS * 86_400_000)));
-  const [email, setEmail] = useState(enquiry.client_form?.email ?? "");
+  const [email, setEmail] = useState(enquiry.client_email || enquiry.client_form?.email || "");
   const [saved, setSaved] = useState<EmailTemplate | null>(null);
   const [draft, setDraft] = useState<EmailTemplate | null>(null);
   const [context, setContext] = useState<{ company: string; sender: string; logo_src?: string | null } | null>(null);

@@ -34,7 +34,7 @@ export async function enquiryScopeWhere(token: ScopedToken): Promise<Prisma.Enqu
 
 // A function so "due" is measured against today on every request.
 const enquiryListInclude = () => ({
-  client: { select: { name: true, department: true, category: true, credit_approved: true, credit_days_approved: true } },
+  client: { select: { name: true, department: true, category: true, credit_approved: true, credit_days_approved: true, mail_id: true } },
   organization: { select: { id: true, name: true, prefix: true, export_office_no: true, logo_path: true } },
   createdBy: { select: { name: true } },
   order: { select: { id: true, job_no: true, status: true } },
@@ -66,6 +66,7 @@ function toListItem(e: EnquiryWithList): EnquiryListItem {
     company: { id: e.organization.id, name: e.organization.name, prefix: e.organization.prefix, export_office_no: e.organization.export_office_no, logo_url: companyLogoUrl(e.organization) },
     client_id: e.client_id,
     client_name: clientLabel(e.client),
+    client_email: e.client.mail_id,
     client_category: e.client.category,
     priority: (isEnquiryPriority(e.priority) ? e.priority : 0),
     details_pending: e.details_pending,
