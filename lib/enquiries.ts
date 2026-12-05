@@ -5,7 +5,7 @@ import { clientFormPath } from "@/lib/enquiry-client-form";
 import { agentQuotePath } from "@/lib/enquiry-agent";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { clientScopeWhere, getActingUserIds, getAccountantOrgIds, getOperationsOrgIds, getManagerOrgIds, getManagerSalesmanIds, getSalesmanOrgIds, getTokenUserId, type ScopedToken } from "@/lib/scoping";
+import { clientReadScopeWhere, getActingUserIds, getAccountantOrgIds, getOperationsOrgIds, getManagerOrgIds, getManagerSalesmanIds, getSalesmanOrgIds, getTokenUserId, type ScopedToken } from "@/lib/scoping";
 import { BLACKLISTED_ERROR, statusAfterEnquiry } from "@/lib/client-status-flow";
 import { CONTACT_FIELD_LABELS, missingContactFields } from "@/lib/client-contact";
 import { enquiryRef, enquiryStatuses, isEnquiryPriority, parseEnquiryRef, readContainers, type EnquiryListItem, type EnquiryStatus } from "@/types/enquiry";
@@ -279,7 +279,7 @@ export function revalidateEnquiryPages() {
  */
 export async function resolveEnquiryClient(token: ScopedToken, clientId: number, rawOrgId: unknown) {
   const client = await prisma.client.findFirst({
-    where: { AND: [{ id: clientId }, await clientScopeWhere(token)] },
+    where: { AND: [{ id: clientId }, await clientReadScopeWhere(token)] },
     select: { id: true, name: true, org_id: true, status: true, assigned_salesman_id: true, contact_person_name: true, contact_no: true, contact_person_designation: true, mail_id: true },
   });
   if (!client) return { error: "Client not found", status: 404 } as const;
@@ -287,7 +287,8 @@ export async function resolveEnquiryClient(token: ScopedToken, clientId: number,
 
   const orgId = rawOrgId === undefined || rawOrgId === null || rawOrgId === "" ? client.org_id : Number(rawOrgId);
   if (orgId !== client.org_id && !isOwnerRole(token.role_id)) {
-    const allowed = token.role_id === 3 ? await getSalesmanOrgIds(getTokenUserId(token)) : await getManagerOrgIds(getTokenUserId(token));
+    const userId = getTokenUserId(token);
+    const allowed = token.role_id === 3 ? await getSalesmanOrgIds(userId) : token.role_id === 5 ? await getOperationsOrgIds(userId) : await getManagerOrgIds(userId);
     if (!allowed.includes(orgId)) return { error: "You don't work for that company", status: 403 } as const;
   }
 

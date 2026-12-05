@@ -6,6 +6,7 @@ import { applyClientStatus, revalidateClientViews } from "@/lib/client-status-fl
 import { getEnquiriesPage, resolveEnquiryClient, revalidateEnquiryPages } from "@/lib/enquiries";
 import { enquiryDetailsData, parseEnquiryDetails } from "@/lib/enquiry-fields";
 import { modeOptionData } from "@/lib/enquiry-modes";
+import { enquiryOwnerId } from "@/lib/enquiry-owner";
 import { parseQuoteLines } from "@/lib/quote-lines";
 import { clearanceJobRefs, enquiryModes, enquiryRef, MAX_CONTAINERS_PER_TYPE, primaryContainer, readContainers } from "@/types/enquiry";
 
@@ -20,7 +21,8 @@ export async function GET(request: NextRequest) {
 
 
 /**
- * Salesmen, managers and the owner / super admin raise enquiries. Cost and profit are optional: with both the enquiry
+ * Salesmen, managers, operations and the owner / super admin raise enquiries (operations for any client of their
+ * companies; the client's salesman owns those: enquiryOwnerId). Cost and profit are optional: with both the enquiry
  * starts as "quoted", otherwise as "inquiry_received" (quote it later).
  * `quick: true` saves only client, mode, from and to (details_pending) so the salesman gets a ref to reply with;
  * the rest is filled in later through PATCH, and the enquiry can't move on until then.
@@ -28,7 +30,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
   if (!token) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (!hasRole(token, [1, 2, 3])) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!hasRole(token, [1, 2, 3, 5])) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   const body = await request.json();
   const quick = body.quick === true;
@@ -52,6 +54,10 @@ export async function POST(request: NextRequest) {
   const resolved = await resolveEnquiryClient(token, clientId, body.org_id);
   if ("error" in resolved) return NextResponse.json({ error: resolved.error, ...("extra" in resolved ? resolved.extra : {}) }, { status: resolved.status });
   const { client, orgId, nextStatus } = resolved;
+  const actorId = getTokenUserId(token);
+  const ownerId = enquiryOwnerId({ role_id: Number(token.role_id), id: actorId }, client.assigned_salesman_id);
+  // Raised by someone else (operations): the history says who.
+  const raisedBy = ownerId === actorId ? null : await prisma.user.findUnique({ where: { id: actorId }, select: { name: true } });
 
   const enquiry = await prisma.$transaction(async (tx) => {
     const created = await tx.enquiry.create({
@@ -64,7 +70,7 @@ export async function POST(request: NextRequest) {
         provisional_profit: profit,
         ...(lines ? { quote_lines: lines.lines } : {}),
         status: hasQuote ? "quoted" : "inquiry_received",
-        created_by_id: getTokenUserId(token),
+        created_by_id: ownerId,
       },
     });
     if ("data" in details && details.data.extra_modes.length) {
@@ -77,12 +83,13 @@ export async function POST(request: NextRequest) {
         to_status: hasQuote ? "quoted" : "inquiry_received",
         cost,
         profit,
-        created_by_id: getTokenUserId(token),
+        note: raisedBy ? `Raised by ${raisedBy.name} (operations)` : null,
+        created_by_id: actorId,
       },
     });
     if (nextStatus) {
       // A dormant client coming back isn't a new onboarding, so no KPI entry for it.
-      await applyClientStatus(tx, client, nextStatus, getTokenUserId(token), { reason: "enquiry raised", source: "enquiry" });
+      await applyClientStatus(tx, client, nextStatus, actorId, { reason: "enquiry raised", source: "enquiry" });
     }
     return created;
   });

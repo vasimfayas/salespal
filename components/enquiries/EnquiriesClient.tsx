@@ -66,6 +66,7 @@ export function EnquiriesClient({
   canFollowUp = false,
   stageOnly,
   companies = [],
+  canSendForm = canCreate,
 }: {
   data: EnquiryPage;
   /** Companies the user can raise enquiries under (salesmen / managers). */
@@ -73,6 +74,8 @@ export function EnquiriesClient({
   /** Decides where order links go (see lib/record-links.ts). */
   role: AppRole;
   canCreate: boolean;
+  /** Send the enquiry form to a client by email (sales only; defaults to canCreate). */
+  canSendForm?: boolean;
   /** Salesmen / managers: log follow-up comments and cancel open enquiries. */
   canFollowUp?: boolean;
   /** Without canFollowUp: the only stage moves offered (operations: quote / requote). */
@@ -93,7 +96,7 @@ export function EnquiriesClient({
   const [client, setClient] = useState<{ id: number; name: string; org_id?: number } | null>(null);
   // Company the new enquiry is raised under; "" = the client's company.
   const [orgId, setOrgId] = useState("");
-  const [sendOpen, setSendOpen] = useState(() => canCreate && get("send") === "1");
+  const [sendOpen, setSendOpen] = useState(() => canSendForm && get("send") === "1");
   const [quickOpen, setQuickOpen] = useState(false);
 
 
@@ -269,7 +272,7 @@ export function EnquiriesClient({
         <SimpleTooltip label="Download a blank enquiry form">
           <EnquiryPdfButton enquiry={null} label="Blank form" iconOnly className="size-9" />
         </SimpleTooltip>
-        {canCreate && (
+        {canSendForm && (
           <SimpleTooltip label="Send the enquiry form to a client">
             <Button size="icon-sm" variant="secondary" onClick={() => setSendOpen(true)} aria-label="Send to client" className="size-9">
               <Send />

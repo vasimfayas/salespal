@@ -65,6 +65,7 @@ export const navConfig: Record<number, NavLink[]> = {
   ],
   5: [
     { label: "Enquiries", href: "/dashboard/operations/enquiries" },
+    { label: "Clients", href: "/dashboard/operations/clients" },
     { label: "Shipping Rates", href: "/dashboard/operations/shipping-rates" },
   ],
 };

@@ -5,7 +5,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { literal } from "@/lib/list-params";
 import { parentIdsWithCr } from "@/lib/clients-list";
-import { clientScopeWhere, getManagerOrgIds, getManagerSalesmanIds, getManagerSalesmanIdsForOrg, getSalesmanOrgIds, getTokenUserId, isRole, hasRole } from "@/lib/scoping";
+import { clientReadScopeWhere, getManagerOrgIds, getManagerSalesmanIds, getManagerSalesmanIdsForOrg, getSalesmanOrgIds, getTokenUserId, isRole, hasRole } from "@/lib/scoping";
 import { normalizeCrNo, parseCrExpiryDate } from "@/lib/client-fields";
 import { isClientStatus, statusChangeError } from "@/lib/client-status-flow";
 import { cleanText, contactRequiredMessage, missingContactFields, statusRequiresContact } from "@/lib/client-contact";
@@ -96,7 +96,7 @@ export async function GET(request: NextRequest) {
   // ?details=1 adds status and salesman for richer result rows (client switcher).
   const details = !!url.searchParams.get("details");
   const clients = await prisma.client.findMany({
-    where: { AND: [await clientScopeWhere(token), team, search] },
+    where: { AND: [await clientReadScopeWhere(token), team, search] },
     select: { id: true, name: true, department: true, org_id: true, ...(details ? { status: true, assignedSalesman: { select: { name: true } } } : {}) },
     orderBy: { name: "asc" },
     take: limit,

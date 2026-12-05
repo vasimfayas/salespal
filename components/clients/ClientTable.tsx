@@ -11,7 +11,7 @@ import { RotateCcw, Search, ChevronDown, Navigation, Building, User, Mail, Calen
 
 import { buttonVariants } from "@/components/ui/Button";
 import { clientCategories, clientCategoryLabels } from "@/types/client";
-import { PremiumToggle } from "@/components/clients/ClientCategory";
+import { PremiumBadge, PremiumToggle } from "@/components/clients/ClientCategory";
 import { DepartmentTag } from "@/components/clients/DepartmentTag";
 import { ClientReach } from "@/components/clients/ClientReach";
 import { KycBadge } from "@/components/clients/KycBadge";
@@ -69,6 +69,7 @@ export function ClientTable({
   managers = [],
   managerSalesmen = [],
   assignees,
+  readOnly = false,
 }: {
   clients: Client[];
   total: number;
@@ -81,6 +82,8 @@ export function ClientTable({
   managerSalesmen?: ManagerSalesman[];
   /** Owner / super admin: select clients and reassign them (POST /api/clients/bulk-assign). */
   assignees?: ClientAssignee[];
+  /** Operations: view only, so no detail link (admin pages) and no premium toggle. */
+  readOnly?: boolean;
 }) {
   const { get, set, reset, isPending } = useUrlFilters();
   const statusFilter = get("status", "all");
@@ -372,12 +375,21 @@ export function ClientTable({
                       </td>
                       <td className="px-4 py-3 font-semibold text-foreground">
                         <span className="inline-flex items-center gap-1">
-                          <Link href={`/dashboard/admin/clients/${client.id}`} className="transition hover:text-primary">
-                            {client.name}
-                          </Link>
-                          <span onClick={(e) => e.stopPropagation()}>
-                            <PremiumToggle clientId={client.id} clientName={client.name} category={client.category} />
-                          </span>
+                          {readOnly ? (
+                            <>
+                              {client.name}
+                              <PremiumBadge category={client.category} compact />
+                            </>
+                          ) : (
+                            <>
+                              <Link href={`/dashboard/admin/clients/${client.id}`} className="transition hover:text-primary">
+                                {client.name}
+                              </Link>
+                              <span onClick={(e) => e.stopPropagation()}>
+                                <PremiumToggle clientId={client.id} clientName={client.name} category={client.category} />
+                              </span>
+                            </>
+                          )}
                         </span>
                         <DepartmentTag department={client.department} className="mt-1 flex w-fit" />
                         <span className="mt-1 block text-xs font-medium text-muted-foreground sm:hidden">{formatPhoneNumber(client.contact_no)}</span>

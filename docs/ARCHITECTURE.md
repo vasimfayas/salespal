@@ -91,7 +91,7 @@ Defined in `lib/roles.ts` (seed list in `prisma/add-roles.sql`).
 | 2 | Manager | `/dashboard/manager` | Companies assigned in `manager_org`; the team in `manager_salesman` |
 | 3 | Salesman | `/dashboard/salesman/dashboard-org` | Own clients, enquiries, orders, tasks |
 | 4 | Accountant | `/dashboard/accountant` | Orders and enquiries of companies in `accountant_org` |
-| 5 | Operations | `/dashboard/operations/enquiries` | Enquiries and shipping rates of companies in `operations_org` |
+| 5 | Operations | `/dashboard/operations/enquiries` | Enquiries, clients (view only) and shipping rates of companies in `operations_org`; raise enquiries for any of those clients (owned by the client's salesman: `enquiryOwnerId`, `lib/enquiry-owner.ts`; the history notes "Raised by … (operations)") and quote / requote |
 
 `isOwnerRole()` is true for roles 1 and 6. The menu per role is `lib/nav-config.ts`; icons and grouping are in `components/layout/nav-meta.ts`.
 
@@ -114,7 +114,8 @@ Defined in `lib/roles.ts` (seed list in `prisma/add-roles.sql`).
 
 | Helper | Returns |
 |---|---|
-| `clientScopeWhere` | Owner: all. Manager: clients in their companies. Salesman: `assigned_salesman_id` in acting ids. Others: nothing |
+| `clientScopeWhere` | Owner: all. Manager: clients in their companies. Salesman: `assigned_salesman_id` in acting ids. Others: nothing. Used by every client edit route |
+| `clientReadScopeWhere` | `clientScopeWhere`, plus operations: every client of their companies. Only for looking (client picker `GET clients`, raising an enquiry in `resolveEnquiryClient`); never for edits |
 | `orderScopeWhere` | Owner: all. Accountant and manager: orders in their companies (`org_id`). Salesman: `created_by_id` in acting ids |
 | `activeLeaveWhere`, `getCoveredUserIds`, `getActingUserIds` | Leave cover (above) |
 | `taskScopeWhere` | Task visibility per role, plus the to-do rule from `lib/task-privacy.ts`: a `todo` task is only visible to its owner. Team counts and dashboards exclude to-dos (`notTodo`); the task list SQL and calendar use `todoPrivacySql` |
@@ -396,7 +397,7 @@ Data for dashboards is assembled in `lib/admin-dashboard.ts`, `manager-dashboard
 | Auth | `auth/[...nextauth]` |
 | Users | `users` (POST), `users/reset-password` (POST) |
 | Clients | `clients` (GET, POST; GET `?cr=` exact CR lookup and `?name_like=` similar-name lookup for the add-client form, names only), `clients/[id]` (GET, PATCH, DELETE: super admin only; refused while the client has orders or departments, otherwise removes its enquiries, tasks, history, contacts and uploaded files), `/status`, `/checklist`, `/contacts`, `/contacts/[contactId]`, `/documents`, `/documents/[docId]`, `/tasks`, `/tasks/[taskId]`, `clients/bulk-assign` (manager: to themselves or a salesman on their team in the client's company; owner / super admin: to themselves, or a manager / salesman who works for the client's company, from the Clients page) |
-| Enquiries | `enquiries` (GET, POST by salesman, manager, owner, super admin), `enquiries/[id]` (PATCH), `/stage`, `/cancel`, `/follow-ups`, `/priority`, `/send-to-agent`, `/signature`, `/quote-options` (POST), `/quote-options/[optionId]` (PATCH, DELETE), `/client-quote` (POST send quote to client, roles 1–3), `/client-quote/pdf` (POST, PDF download only, no record), `enquiries/send-to-client`, `enquiries/follow-ups/sync` |
+| Enquiries | `enquiries` (GET, POST by salesman, manager, operations, owner, super admin), `enquiries/[id]` (PATCH), `/stage`, `/cancel`, `/follow-ups`, `/priority`, `/send-to-agent`, `/signature`, `/quote-options` (POST), `/quote-options/[optionId]` (PATCH, DELETE), `/client-quote` (POST send quote to client, roles 1–3), `/client-quote/pdf` (POST, PDF download only, no record), `enquiries/send-to-client`, `enquiries/follow-ups/sync` |
 | Public forms | `enquiry-form/[token]` (POST), `agent-quote/[token]` (POST), `client-quote/[token]` (POST accept one option; rate limited, once per link) |
 | Orders | `orders` (GET, POST), `orders/[id]` (GET, PATCH), `/status`, `/payments`, `/reminder`, `orders/stats` |
 | Tasks | `tasks` (GET; POST by every role. `category: "todo"` is a private personal task: always assigned to the creator and hidden from everyone else, including managers and owners; accountants and operations can only create to-dos. Owners and managers may pass `assigned_to_id` for other task types), `tasks/[id]` (PATCH, DELETE), `/follow-up`, `/outcome`, `/updates` |

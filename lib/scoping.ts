@@ -81,6 +81,15 @@ export async function clientScopeWhere(token: ScopedToken): Promise<Prisma.Clien
   return { id: -1 };
 }
 
+/**
+ * Clients a user may look at and raise enquiries for: the edit scope, plus operations, who see (read only) every
+ * client of the companies they're assigned to. Edit routes keep clientScopeWhere, which gives operations nothing.
+ */
+export async function clientReadScopeWhere(token: ScopedToken): Promise<Prisma.ClientWhereInput> {
+  if (token.role_id === 5) return { org_id: { in: await getOperationsOrgIds(getTokenUserId(token)) } };
+  return clientScopeWhere(token);
+}
+
 export async function orderScopeWhere(token: ScopedToken): Promise<Prisma.OrderWhereInput> {
   const userId = getTokenUserId(token);
   if (isOwnerRole(token.role_id)) return {};
