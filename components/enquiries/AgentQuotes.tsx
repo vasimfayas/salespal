@@ -10,6 +10,7 @@ import { emptyQuoteLine, filledQuoteLines, quoteTotals, type QuoteLine, type Quo
 import { cn, formatAmount, titleCase } from "@/lib/utils";
 import { agentMatchesRoute } from "@/lib/agents";
 import { useLocations } from "@/hooks/useLocations";
+import { groupOptions, optionTitle } from "@/lib/quote-option-groups";
 import type { EnquiryListItem } from "@/types/enquiry";
 
 type Option = EnquiryListItem["quote_options"][number];
@@ -27,8 +28,9 @@ async function send(url: string, method: string, body?: unknown) {
 }
 
 /**
- * Quote / requote dialog body: save one quote per agent (agent + charge lines), then pick the one to use.
- * Using one copies its lines into the enquiry's quote via the stage action (option_id).
+ * Quote / requote dialog body: options (charge lines with cost and selling) listed under their agent, several per
+ * agent; the agent is optional and can be assigned later. Using one copies its lines into the enquiry's quote via the
+ * stage action (option_id).
  */
 export function AgentQuotes({
   enquiry,
@@ -80,7 +82,7 @@ export function AgentQuotes({
     setBusy("save");
     setError(null);
     try {
-      const body = { agent_id: Number(draft.agentId), lines: quoteLinesPayload(draft.lines) };
+      const body = { agent_id: draft.agentId ? Number(draft.agentId) : null, lines: quoteLinesPayload(draft.lines) };
       const base = `/api/enquiries/${enquiry.id}/quote-options`;
       const res = draft.id ? await send(`${base}/${draft.id}`, "PATCH", body) : await send(base, "POST", body);
       const lines = body.lines;
@@ -88,7 +90,7 @@ export function AgentQuotes({
       const saved: Option = {
         id: draft.id ?? res.option.id,
         agent_id: body.agent_id,
-        agent: agents?.find((a) => a.id === body.agent_id)?.name ?? options.find((o) => o.id === draft.id)?.agent ?? "Agent",
+        agent: body.agent_id === null ? null : agents?.find((a) => a.id === body.agent_id)?.name ?? options.find((o) => o.id === draft.id)?.agent ?? "Agent",
         lines,
         cost,
         selling,
@@ -98,14 +100,14 @@ export function AgentQuotes({
       setDraft(null);
       onChanged();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't save the quote");
+      setError(err instanceof Error ? err.message : "Couldn't save the option");
     } finally {
       setBusy(null);
     }
   }
 
-  async function remove(o: Option) {
-    if (!confirm(`Delete ${o.agent}'s quote?`)) return;
+  async function remove(o: Option & { number: number }) {
+    if (!confirm(`Delete ${optionTitle(o)}?`)) return;
     setBusy(`del-${o.id}`);
     setError(null);
     try {
@@ -113,20 +115,20 @@ export function AgentQuotes({
       setOptions((os) => os.filter((x) => x.id !== o.id));
       onChanged();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't delete the quote");
+      setError(err instanceof Error ? err.message : "Couldn't delete the option");
     } finally {
       setBusy(null);
     }
   }
 
-  async function use(o: Option) {
+  async function use(o: Option & { number: number }) {
     setBusy(`use-${o.id}`);
     setError(null);
     try {
       await send(`/api/enquiries/${enquiry.id}/stage`, "POST", { action: mode, option_id: o.id });
-      onSaved(`${enquiry.ref} ${mode === "quote" ? "quoted" : "requoted"} with ${o.agent}'s rates`);
+      onSaved(`${enquiry.ref} ${mode === "quote" ? "quoted" : "requoted"} with ${optionTitle(o)}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't use this quote");
+      setError(err instanceof Error ? err.message : "Couldn't use this option");
       setBusy(null);
     }
   }
@@ -147,6 +149,8 @@ export function AgentQuotes({
   };
   const route = `${titleCase(enquiry.mode)} · ${enquiry.from}`;
 
+  // Top agents first (the API's order), then other agents by name, then options without an agent.
+  const groups = groupOptions(options, (agents ?? []).map((a) => a.id));
   const inUse = (o: Option) => enquiry.selected_quote_option_id === o.id && sameLines(o.lines, enquiry.quote_lines);
   const draftTotals = draft ? filledQuoteLines(draft.lines).length > 0 : false;
 
@@ -156,9 +160,9 @@ export function AgentQuotes({
         <DialogBody className="space-y-4">
           {error && <p role="alert" className="rounded-control bg-danger-soft px-3 py-2 text-sm text-danger-foreground">{error}</p>}
           <label className="block">
-            <span className={labelClass}>Agent</span>
-            <select required autoFocus value={draft.agentId} onChange={(e) => pickAgent(e.target.value)} className={cn(controlBase, controlHeight, "cursor-pointer")}>
-              <option value="">{agents === null ? "Loading agents…" : "Select the agent…"}</option>
+            <span className={labelClass}>Agent (optional)</span>
+            <select autoFocus value={draft.agentId} onChange={(e) => pickAgent(e.target.value)} className={cn(controlBase, controlHeight, "cursor-pointer")}>
+              <option value="">{agents === null ? "Loading agents…" : "No agent yet"}</option>
               {draft.agentId && agents && !agents.some((a) => String(a.id) === draft.agentId) && (
                 <option value={draft.agentId}>{options.find((o) => o.id === draft.id)?.agent ?? "Previous agent"}</option>
               )}
@@ -176,10 +180,10 @@ export function AgentQuotes({
         </DialogBody>
         <DialogFooter>
           <Button type="button" variant="secondary" onClick={() => (options.length ? setDraft(null) : onClose())} disabled={busy === "save"}>
-            {options.length ? "Back to quotes" : "Cancel"}
+            {options.length ? "Back to options" : "Cancel"}
           </Button>
-          <Button type="submit" loading={busy === "save"} disabled={!draft.agentId || !draftTotals}>
-            Save agent quote
+          <Button type="submit" loading={busy === "save"} disabled={!draftTotals}>
+            Save option
           </Button>
         </DialogFooter>
       </form>
@@ -190,14 +194,22 @@ export function AgentQuotes({
     <>
       <DialogBody className="space-y-3">
         {error && <p role="alert" className="rounded-control bg-danger-soft px-3 py-2 text-sm text-danger-foreground">{error}</p>}
-        <p className="text-sm text-muted-foreground">Save each agent&apos;s rates, then choose the quote to use for this enquiry.</p>
-        {options.map((o) => {
+        <p className="text-sm text-muted-foreground">Add options under each agent (or without one), then choose the option to use for this enquiry.</p>
+        {groups.map((g) => (
+          <div key={g.agentId ?? "none"} className="space-y-2">
+            <div className="flex items-center justify-between gap-2 border-b border-border pb-1">
+              <h3 className="text-sm font-semibold text-foreground">{g.agent ?? "No agent yet"}</h3>
+              <Button type="button" variant="ghost" size="sm" onClick={() => setDraft({ id: null, agentId: g.agentId ? String(g.agentId) : "", lines: [emptyQuoteLine()] })}>
+                <Plus /> Add option
+              </Button>
+            </div>
+        {g.options.map((o) => {
           const used = inUse(o);
           return (
             <section key={o.id} className={cn("rounded-control border p-3", used ? "border-primary bg-primary-soft/30" : "border-border")}>
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <h4 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                  {o.agent}
+                  Option {o.number}
                   {used && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-[11px] font-semibold text-primary-foreground">
                       <CheckCircle2 className="size-3" /> In use
@@ -209,7 +221,7 @@ export function AgentQuotes({
                     type="button"
                     variant="ghost"
                     size="icon-sm"
-                    aria-label={`Edit ${o.agent}'s quote`}
+                    aria-label={`Edit ${optionTitle(o)}`}
                     title="Edit"
                     onClick={() => setDraft({ id: o.id, agentId: o.agent_id ? String(o.agent_id) : "", lines: o.lines.map((l) => ({ label: l.label, cost: String(l.cost), selling: String(l.selling) })) })}
                   >
@@ -219,8 +231,8 @@ export function AgentQuotes({
                     type="button"
                     variant="ghost"
                     size="icon-sm"
-                    aria-label={`Delete ${o.agent}'s quote`}
-                    title={used ? "In use: choose another quote first" : "Delete"}
+                    aria-label={`Delete ${optionTitle(o)}`}
+                    title={used ? "In use: choose another option first" : "Delete"}
                     disabled={enquiry.selected_quote_option_id === o.id}
                     loading={busy === `del-${o.id}`}
                     onClick={() => remove(o)}
@@ -257,16 +269,23 @@ export function AgentQuotes({
                 </span>
                 {!used && (
                   <Button type="button" size="sm" loading={busy === `use-${o.id}`} disabled={busy !== null} onClick={() => use(o)}>
-                    Use this quote
+                    Use this option
                   </Button>
                 )}
               </div>
             </section>
           );
         })}
-        <Button type="button" variant="secondary" size="sm" onClick={() => setDraft({ id: null, agentId: "", lines: [emptyQuoteLine()] })}>
-          <Plus /> Add agent quote
-        </Button>
+          </div>
+        ))}
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="secondary" size="sm" onClick={() => setDraft({ id: null, agentId: "", lines: [emptyQuoteLine()] })}>
+            <Plus /> Add agent
+          </Button>
+          <Button type="button" variant="ghost" size="sm" onClick={() => setDraft({ id: null, agentId: "", lines: [emptyQuoteLine()] })}>
+            <Plus /> Add option without agent
+          </Button>
+        </div>
       </DialogBody>
       <DialogFooter>
         <Button type="button" variant="secondary" onClick={onClose}>

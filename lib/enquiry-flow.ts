@@ -12,6 +12,7 @@ import type { OrderStatus } from "@/types/order";
 
 import { num } from "@/lib/decimal";
 import { parseQuoteLines, quoteTotals, readQuoteLines } from "@/lib/quote-lines";
+import { optionTitle } from "@/lib/quote-option-groups";
 import { SUPER_ADMIN_ROLE } from "@/lib/roles";
 import { enquiryNeedsApproval, submitApproval } from "@/lib/approvals";
 /**
@@ -160,7 +161,7 @@ export async function applyEnquiryAction(
         ({ cost, profit } = quoteTotals(lines));
         quoteLines = lines;
         optionId = option.id;
-        note = `Quote from ${option.agent_name ?? "no agent"}`;
+        note = `Quote from ${optionTitle({ agent: option.agent_name })}`;
       } else if (body.lines !== undefined) {
         const parsed = parseQuoteLines(body.lines);
         if ("error" in parsed) throw new FlowError(parsed.error, 400);

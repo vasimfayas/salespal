@@ -190,9 +190,9 @@ export function EnquiryDetailSheet({
                       <p className="border-b border-border px-3 py-1.5 text-xs text-muted-foreground">
                         Agent:{" "}
                         <span className="font-medium text-foreground">
-                          {e.quote_options.find((o) => o.id === e.selected_quote_option_id)?.agent ?? "—"}
+                          {e.quote_options.find((o) => o.id === e.selected_quote_option_id)?.agent ?? "No agent yet"}
                         </span>
-                        {e.quote_options.length > 1 && ` · ${e.quote_options.length} agent quotes saved`}
+                        {e.quote_options.length > 1 && ` · ${e.quote_options.length} options saved`}
                       </p>
                     )}
                     <table className="w-full text-sm">
