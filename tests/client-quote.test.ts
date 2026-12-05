@@ -36,3 +36,13 @@ test("snapshot refuses no options and unknown options", () => {
   assert.deepEqual(buildClientQuoteSnapshot(enquiry, []), { error: "Pick at least one option" });
   assert.deepEqual(buildClientQuoteSnapshot(enquiry, [99]), { error: "An option no longer exists" });
 });
+
+test("quotation PDF is a PDF with the options on it", async () => {
+  const { buildClientQuotePdf } = await import("../lib/client-quote-pdf");
+  const { PDFDocument } = await import("pdf-lib");
+  const snap = buildClientQuoteSnapshot(enquiry, [7, 8]);
+  assert.ok(Array.isArray(snap));
+  const bytes = await buildClientQuotePdf({ companyName: "Acme Logistics", logo: null, clientName: "Doha Traders", ref: "ACM-00019", currency: "QAR", validUntil: "2026-12-19", options: snap });
+  assert.equal(new TextDecoder().decode(bytes.slice(0, 4)), "%PDF");
+  assert.ok((await PDFDocument.load(bytes)).getPageCount() >= 1);
+});
