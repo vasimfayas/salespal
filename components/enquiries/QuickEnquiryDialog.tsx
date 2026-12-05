@@ -9,7 +9,7 @@ import { Modal, ModalFooter, ModalHeader } from "@/components/ui/Modal";
 import { Select } from "@/components/ui/Select";
 import { Switch } from "@/components/ui/Switch";
 import { clearanceJobRefs, containersLabel, type ContainerCount } from "@/types/enquiry";
-import { ContainerChips } from "@/components/enquiries/EnquiryForm";
+import { ContainerChips } from "@/components/enquiries/ModeEquipmentFields";
 import { clientStatusLabel } from "@/types/client";
 import type { EnquiryCompany } from "@/types/company";
 import { enquiryCompany, useHomeRoute } from "@/hooks/useHomeRoute";

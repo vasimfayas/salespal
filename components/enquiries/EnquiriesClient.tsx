@@ -396,6 +396,11 @@ export function EnquiriesClient({
                           <>
                             <span className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
                               {e.mode}
+                              {e.extra_modes.map((m) => (
+                                <span key={m.mode} className="rounded-full bg-muted px-1.5 text-[10px] font-semibold uppercase" title={`Also quoting ${m.mode}`}>
+                                  +{m.mode}
+                                </span>
+                              ))}
                               {e.is_dg && <DgBadge unNumber={e.un_number} />}
                             </span>
                             <span className="block truncate text-foreground" title={e.from}>{routePlace(e.from)}</span>
@@ -500,6 +505,11 @@ export function EnquiriesClient({
                   ) : (
                     <p className="mt-2 flex min-w-0 items-center gap-1 text-sm text-muted-foreground">
                       <span className="text-[11px] font-semibold uppercase">{e.mode}</span>
+                      {e.extra_modes.map((m) => (
+                        <span key={m.mode} className="rounded-full bg-muted px-1.5 text-[10px] font-semibold uppercase" title={`Also quoting ${m.mode}`}>
+                          +{m.mode}
+                        </span>
+                      ))}
                       {e.is_dg && <DgBadge unNumber={e.un_number} />}
                       <span aria-hidden>·</span>
                       <span className="truncate">{routePlace(e.from)}</span>

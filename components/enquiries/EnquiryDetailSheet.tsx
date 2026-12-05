@@ -301,6 +301,25 @@ export function EnquiryDetailSheet({
                 </dl>
               </Section>
 
+              {e.extra_modes.length > 0 && (
+                <Section title="Also quoting">
+                  <ul className="space-y-2">
+                    {e.extra_modes.map((m) => (
+                      <li key={m.mode} className="rounded-control border border-border px-3 py-2 text-sm">
+                        <p className="flex flex-wrap items-center gap-1.5 text-foreground">
+                          <span className="text-[11px] font-semibold uppercase text-muted-foreground">{m.mode}</span>
+                          {m.from} <ArrowRight size={12} aria-label="to" /> {m.to}
+                        </p>
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                          <span className="font-mono">{m.job_ref}</span> — {jobRefNames[m.job_ref as JobRef] ?? ""}
+                          {equipmentLabel(m) && ` · ${equipmentLabel(m)}`}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                </Section>
+              )}
+
               <CargoSection enquiry={e} />
 
               <Section title="Record">
