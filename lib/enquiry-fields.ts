@@ -3,17 +3,31 @@ import { parseDateOnly } from "@/lib/salesman-targets";
 import { cargoTotals, packageTypes, DEFAULT_DIMENSION_UNIT, DEFAULT_WEIGHT_UNIT, isDimensionUnit, isWeightUnit, toKg, type WeightUnit, MAX_PACKAGE_LINES, round3, type CargoPackage, type DimensionUnit } from "@/lib/freight";
 import { enquiryDirections, enquiryModes, enquiryPaymentModes, gauges, incoterms, jobRefs, needsGauge, MAX_CONTAINERS_PER_TYPE, needsReeferTemp, primaryContainer, readContainers, firstReeferTemp, isReefer, REEFER_TEMP_MAX, REEFER_TEMP_MIN, seaContainerTypes, seaServiceTypes, truckTypes, type ContainerCount, type JobRef } from "@/types/enquiry";
 
-/** The shipment details of an enquiry (everything but client, figures and status). Shared by create and edit. */
-export type EnquiryDetails = {
-  enquiry_date: Date;
+/** What differs per transport mode: route, job ref and equipment. The main mode and each extra mode have one. */
+export type ModeDetails = {
   mode: string;
-  /** import | export; null when not sent (client form keeps the enquiry's own). */
-  direction: string | null;
   from: string;
   to: string;
+  job_ref: string;
+  service_type: string | null;
+  /** Sea FCL: how many of each container type; null for other services / modes. */
+  containers: ContainerCount[] | null;
+  /** °C, reefer containers / reefer trucks only. */
+  reefer_temp: number | null;
+  /** ig | og, open top containers only. */
+  gauge: string | null;
+  truck_type: string | null;
+};
+
+/** The shipment details of an enquiry (everything but client, figures and status). Shared by create and edit. */
+export type EnquiryDetails = ModeDetails & {
+  enquiry_date: Date;
+  /** Other modes the client wants priced (saved in enquiry_mode_options, not on the enquiry row). */
+  extra_modes: ModeDetails[];
+  /** import | export; null when not sent (client form keeps the enquiry's own). */
+  direction: string | null;
   /** Pickup address; null when not given. */
   collection_address: string | null;
-  job_ref: string;
   incoterm: string;
   payment_mode: string;
   credit_days: number | null;
@@ -39,14 +53,6 @@ export type EnquiryDetails = {
   package_type: string | null;
   /** Typed override when there are no dimensions; null = worked out from cbm. */
   volumetric_weight: number | null;
-  service_type: string | null;
-  /** Sea FCL: how many of each container type; null for other services / modes. */
-  containers: ContainerCount[] | null;
-  /** °C, reefer containers / reefer trucks only. */
-  reefer_temp: number | null;
-  /** ig | og, open top containers only. */
-  gauge: string | null;
-  truck_type: string | null;
   notes: string | null;
 };
 
@@ -107,11 +113,74 @@ function unNumbers(value: unknown): string | null | undefined {
   return [...new Set(normalised)].map((n) => `UN${n}`).join(", ");
 }
 
+/**
+ * The mode-specific part of an enquiry (the main mode, or one extra mode): mode, route, job ref and equipment.
+ * Sea takes container counts (with a temperature per reefer) or another service type, plus a gauge for open tops;
+ * land takes a truck type; fields that don't belong to the mode are cleared.
+ */
+export function parseModeDetails(body: Record<string, unknown>): { data: ModeDetails } | { error: string } {
+  const mode = String(body.mode ?? "");
+  const from = String(body.from ?? "").trim();
+  const to = String(body.to ?? "").trim();
+  // Sea FCL: container counts; the primary one goes in service_type (reefer / open top rules key off it).
+  const parsedContainers = mode === "sea" ? containerCounts(body.containers, body.container_temps) : null;
+  const containerList = parsedContainers === "temps" ? [] : parsedContainers;
+  const serviceType = mode === "sea" ? (containerList?.length ? primaryContainer(containerList) : String(body.service_type ?? "")) : null;
+  // Reefer containers carry their own temperatures; reefer_temp keeps the first for older screens.
+  const containerTemp = containerList?.length ? firstReeferTemp(containerList) : null;
+  const gauge = mode === "sea" && needsGauge(serviceType, containerList) ? String(body.gauge ?? "") : null;
+  const truckType = mode === "land" ? String(body.truck_type ?? "") : null;
+  const reeferTemp = containerTemp ?? (needsReeferTemp(mode, serviceType, truckType) ? Number(body.reefer_temp) : null);
+
+  if (!enquiryModes.includes(mode as never)) return { error: "Invalid mode of transport" };
+  if (!from || !to) return { error: "From and To are required" };
+  if (!jobRefs.includes(body.job_ref as JobRef)) return { error: "Select a job ref" };
+  if (containerList === undefined) return { error: `Container quantities must be whole numbers from 1 to ${MAX_CONTAINERS_PER_TYPE}` };
+  if (parsedContainers === "temps") return { error: `Enter the temperature for each reefer container in °C (${REEFER_TEMP_MIN} to +${REEFER_TEMP_MAX})` };
+  if (serviceType !== null && !seaServiceTypes.includes(serviceType as never)) return { error: "Select a service type" };
+  if (reeferTemp !== null && containerTemp === null && (body.reefer_temp === "" || body.reefer_temp === null || body.reefer_temp === undefined || !Number.isFinite(reeferTemp) || reeferTemp < REEFER_TEMP_MIN || reeferTemp > REEFER_TEMP_MAX)) {
+    return { error: `Enter the reefer temperature in °C (${REEFER_TEMP_MIN} to +${REEFER_TEMP_MAX})` };
+  }
+  if (gauge !== null && !gauges.includes(gauge as never)) return { error: "Select in gauge (IG) or out of gauge (OG) for the open top container" };
+  if (truckType !== null && !truckTypes.includes(truckType as never)) return { error: "Select a truck type" };
+
+  return {
+    data: {
+      mode,
+      from,
+      to,
+      job_ref: body.job_ref as string,
+      service_type: serviceType,
+      containers: containerList?.length ? containerList : null,
+      reefer_temp: reeferTemp === null ? null : Math.round(reeferTemp * 10) / 10,
+      gauge,
+      truck_type: truckType,
+    },
+  };
+}
+
+const MAX_EXTRA_MODES = 2;
+const modeName = (mode: string) => mode.charAt(0).toUpperCase() + mode.slice(1);
+
+/** The other modes the client wants priced: none, or up to two, each different from the main mode and each other. */
+export function parseExtraModes(value: unknown, mainMode: string): { data: ModeDetails[] } | { error: string } {
+  if (value === undefined || value === null) return { data: [] };
+  if (!Array.isArray(value)) return { error: "Invalid extra modes" };
+  if (value.length > MAX_EXTRA_MODES) return { error: `Add at most ${MAX_EXTRA_MODES} other modes` };
+  const list: ModeDetails[] = [];
+  for (const raw of value) {
+    const parsed = parseModeDetails((raw ?? {}) as Record<string, unknown>);
+    if ("error" in parsed) return { error: `${modeName(String(raw?.mode ?? "Extra mode"))}: ${parsed.error}` };
+    if (parsed.data.mode === mainMode) return { error: `${modeName(mainMode)} is already the main mode` };
+    if (list.some((m) => m.mode === parsed.data.mode)) return { error: `${modeName(parsed.data.mode)} is listed twice` };
+    list.push(parsed.data);
+  }
+  return { data: list };
+}
+
 export function parseEnquiryDetails(body: Record<string, unknown>): { data: EnquiryDetails } | { error: string } {
   const enquiryDate = parseDateOnly(body.enquiry_date);
   const direction = body.direction === undefined || body.direction === null || body.direction === "" ? null : body.direction;
-  const from = String(body.from ?? "").trim();
-  const to = String(body.to ?? "").trim();
   const collectionAddress = String(body.collection_address ?? "").trim();
   const creditDays = body.payment_mode === "credit" ? Number(body.credit_days) : null;
   // Every mode takes a packing list and actual weight; CBM and chargeable weight are derived from them.
@@ -129,22 +198,14 @@ export function parseEnquiryDetails(body: Record<string, unknown>): { data: Enqu
   const packageType = body.package_type ? String(body.package_type) : null;
   const isDg = Boolean(body.is_dg);
   const unNumber = isDg ? unNumbers(body.un_number) : null;
-  // Sea FCL: container counts; the primary one goes in service_type (reefer / open top rules key off it).
-  const parsedContainers = body.mode === "sea" ? containerCounts(body.containers, body.container_temps) : null;
-  const containerList = parsedContainers === "temps" ? [] : parsedContainers;
-  const serviceType = body.mode === "sea" ? (containerList?.length ? primaryContainer(containerList) : String(body.service_type ?? "")) : null;
-  // Reefer containers carry their own temperatures; reefer_temp keeps the first for older screens.
-  const containerTemp = containerList?.length ? firstReeferTemp(containerList) : null;
-  const gauge = body.mode === "sea" && needsGauge(serviceType, containerList) ? String(body.gauge ?? "") : null;
-  const truckType = body.mode === "land" ? String(body.truck_type ?? "") : null;
-  const reeferTemp = containerTemp ?? (needsReeferTemp(String(body.mode), serviceType, truckType) ? Number(body.reefer_temp) : null);
 
   if (!enquiryDate) return { error: "Invalid enquiry date" };
-  if (!enquiryModes.includes(body.mode as never)) return { error: "Invalid mode of transport" };
+  const modeDetails = parseModeDetails(body);
+  if ("error" in modeDetails) return modeDetails;
+  const extraModes = parseExtraModes(body.extra_modes, modeDetails.data.mode);
+  if ("error" in extraModes) return extraModes;
   if (direction !== null && !enquiryDirections.includes(direction as never)) return { error: "Choose import or export" };
-  if (!from || !to) return { error: "From and To are required" };
   if (collectionAddress.length > 500) return { error: "Collection address is too long (500 characters max)" };
-  if (!jobRefs.includes(body.job_ref as JobRef)) return { error: "Select a job ref" };
   if (!incoterms.includes(body.incoterm as never)) return { error: "Select an incoterm" };
   if (!enquiryPaymentModes.includes(body.payment_mode as never)) return { error: "Invalid payment mode" };
   if (creditDays !== null && (!Number.isInteger(creditDays) || creditDays <= 0)) return { error: "Credit days must be a whole number above 0" };
@@ -157,26 +218,16 @@ export function parseEnquiryDetails(body: Record<string, unknown>): { data: Enqu
   if (!isDimensionUnit(unit)) return { error: "Invalid dimension unit" };
   if (!isWeightUnit(weightUnit)) return { error: "Invalid weight unit" };
   if (actualWeight === undefined) return { error: "Actual weight must be a number of 0 or more" };
-  if (containerList === undefined) return { error: `Container quantities must be whole numbers from 1 to ${MAX_CONTAINERS_PER_TYPE}` };
-  if (parsedContainers === "temps") return { error: `Enter the temperature for each reefer container in °C (${REEFER_TEMP_MIN} to +${REEFER_TEMP_MAX})` };
-  if (serviceType !== null && !seaServiceTypes.includes(serviceType as never)) return { error: "Select a service type" };
-  if (reeferTemp !== null && containerTemp === null && (body.reefer_temp === "" || body.reefer_temp === null || body.reefer_temp === undefined || !Number.isFinite(reeferTemp) || reeferTemp < REEFER_TEMP_MIN || reeferTemp > REEFER_TEMP_MAX)) {
-    return { error: `Enter the reefer temperature in °C (${REEFER_TEMP_MIN} to +${REEFER_TEMP_MAX})` };
-  }
-  if (gauge !== null && !gauges.includes(gauge as never)) return { error: "Select in gauge (IG) or out of gauge (OG) for the open top container" };
-  if (truckType !== null && !truckTypes.includes(truckType as never)) return { error: "Select a truck type" };
 
-  const totals = cargoTotals(packages, unit, body.mode as string, actualWeight, { pieces: manualPieces, cbm: manualCbm, volumetricWeight: manualVolumetric });
+  const totals = cargoTotals(packages, unit, modeDetails.data.mode, actualWeight, { pieces: manualPieces, cbm: manualCbm, volumetricWeight: manualVolumetric });
 
   return {
     data: {
       enquiry_date: enquiryDate,
-      mode: body.mode as string,
+      ...modeDetails.data,
+      extra_modes: extraModes.data,
       direction: direction as string | null,
-      from,
-      to,
       collection_address: collectionAddress || null,
-      job_ref: body.job_ref as string,
       incoterm: body.incoterm as string,
       payment_mode: body.payment_mode as string,
       credit_days: creditDays,
@@ -193,11 +244,6 @@ export function parseEnquiryDetails(body: Record<string, unknown>): { data: Enqu
       pieces: totals.pieces || null,
       package_type: packageType,
       volumetric_weight: manualVolumetric,
-      service_type: serviceType,
-      containers: containerList?.length ? containerList : null,
-      reefer_temp: reeferTemp === null ? null : Math.round(reeferTemp * 10) / 10,
-      gauge,
-      truck_type: truckType,
       notes: body.notes ? String(body.notes).trim() || null : null,
     },
   };
@@ -206,6 +252,7 @@ export function parseEnquiryDetails(body: Record<string, unknown>): { data: Enqu
 export const ENQUIRY_FIELD_LABELS: Record<keyof EnquiryDetails, string> = {
   enquiry_date: "date",
   mode: "mode",
+  extra_modes: "extra modes",
   direction: "import / export",
   from: "from",
   to: "to",
@@ -236,6 +283,7 @@ export const ENQUIRY_FIELD_LABELS: Record<keyof EnquiryDetails, string> = {
 };
 
 /** EnquiryDetails as Prisma write data (a null JSON column has to be written as DbNull). */
-export function enquiryDetailsData(details: EnquiryDetails) {
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- extra modes live in their own table, not on the enquiry row
+export function enquiryDetailsData({ extra_modes, ...details }: EnquiryDetails) {
   return { ...details, packages: details.packages ?? Prisma.DbNull, containers: details.containers ?? Prisma.DbNull };
 }

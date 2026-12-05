@@ -31,7 +31,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
 
   // Dates by time, Decimals (weight / CBM) by value, packing lists by content, everything else as-is.
   const comparable = (v: unknown) => (v instanceof Date ? v.getTime() : v instanceof Prisma.Decimal ? v.toNumber() : v);
-  const same = (key: keyof EnquiryDetails) =>
+  const same = (key: Exclude<keyof EnquiryDetails, "extra_modes">) =>
     key === "packages"
       ? packagesKey(readPackages(enquiry.packages)) === packagesKey(details.data.packages)
       : key === "containers"
@@ -41,7 +41,8 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
       : key === "pieces" && enquiry.pieces === null && details.data.packages
         ? true // derived from the lines; older enquiries never stored it
         : comparable(enquiry[key]) === comparable(details.data[key]);
-  const changed: string[] = (Object.keys(details.data) as (keyof EnquiryDetails)[]).filter((key) => !same(key));
+  // Extra modes are compared separately (their own table).
+  const changed: string[] = (Object.keys(details.data) as (keyof EnquiryDetails)[]).filter((key) => key !== "extra_modes" && !same(key as Exclude<keyof EnquiryDetails, "extra_modes">));
   if (needsApproval !== enquiry.needs_approval) changed.push("needs_approval");
   // Saving the full form completes a quick enquiry, even if nothing else changed.
   if (enquiry.details_pending) changed.push("details_pending");
