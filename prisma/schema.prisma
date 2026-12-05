@@ -94,6 +94,7 @@ model User {
   leaveCovers              UserLeave[]           @relation("LeaveCover")
   leavesRecorded           UserLeave[]           @relation("LeaveCreatedBy")
   quoteOptions             EnquiryQuoteOption[]  @relation("QuoteOptionBy")
+  clientQuotesSent         ClientQuote[]         @relation("ClientQuoteSentBy")
 
   @@map("users")
 }
@@ -512,7 +513,7 @@ model Enquiry {
   provisional_cost         Decimal?              @db.Decimal(12, 2)
   provisional_profit       Decimal?              @db.Decimal(12, 2)
   /// FCL container counts [{ type, qty }] (types/enquiry.ts). service_type holds primaryContainer() of these.
-  containers            Json?
+  containers               Json?
   /// Itemised quote [{ label, cost, selling }] (lib/quote-lines.ts). When set, provisional_cost = Σ cost and
   /// provisional_profit = Σ selling − Σ cost. Null for quotes entered as a single cost / profit.
   quote_lines              Json?
@@ -559,6 +560,7 @@ model Enquiry {
   agentRequests            EnquiryAgentRequest[]
   quoteOptions             EnquiryQuoteOption[]
   modeOptions              EnquiryModeOption[]
+  clientQuotes             ClientQuote[]
   approvalRequests         ApprovalRequest[]
 
   @@index([org_id])
@@ -957,22 +959,49 @@ model EmailTemplate {
 
 /// An email waiting for / handled by the background worker (npm run worker). The message is stored already rendered.
 model EmailJob {
-  id         Int       @id @default(autoincrement())
+  id              Int       @id @default(autoincrement())
   /// agent_rate_request | client_enquiry_form
-  kind       String
-  to         String
-  subject    String
-  text       String
-  html       String
+  kind            String
+  to              String
+  subject         String
+  text            String
+  html            String
   /// Company logo file to attach inline as cid:logo.
-  logo_path  String?
+  logo_path       String?
+  /// A file under uploads attached to the email (the client quote PDF).
+  attachment_path String?
   /// queued | sent | failed | not_configured
-  status     String    @default("queued")
-  error      String?
-  attempts   Int       @default(0)
-  created_at DateTime  @default(now())
-  sent_at    DateTime?
+  status          String    @default("queued")
+  error           String?
+  attempts        Int       @default(0)
+  created_at      DateTime  @default(now())
+  sent_at         DateTime?
 
   @@index([status, created_at])
   @@map("email_jobs")
+}
+
+/// Options sent to the client to choose from (link /quote/<token> + PDF). `options` is a snapshot without cost or agent
+/// (ClientQuoteOption[] in lib/client-quote.ts) so later edits never change what the client saw.
+model ClientQuote {
+  id                 Int       @id @default(autoincrement())
+  enquiry_id         Int
+  token              String    @unique
+  email              String
+  currency           String
+  valid_until        DateTime  @db.Date
+  options            Json
+  pdf_path           String?
+  sent_by_id         Int
+  sent_at            DateTime  @default(now())
+  /// option_id from the snapshot the client accepted.
+  accepted_option_id Int?
+  accepted_at        DateTime?
+  /// Set when a newer quote is sent for the same enquiry; the link then stops accepting.
+  superseded_at      DateTime?
+  enquiry            Enquiry   @relation(fields: [enquiry_id], references: [id], onDelete: Cascade)
+  sentBy             User      @relation("ClientQuoteSentBy", fields: [sent_by_id], references: [id])
+
+  @@index([enquiry_id])
+  @@map("client_quotes")
 }
