@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/Button";
 import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { LostReasonDialog } from "@/components/shared/LostReasonDialog";
 import { formatAmount } from "@/lib/utils";
-import { routePlace, type EnquiryListItem } from "@/types/enquiry";
+import { blockedByPendingDetails, routePlace, type EnquiryListItem } from "@/types/enquiry";
 import { AgentQuotes } from "@/components/enquiries/AgentQuotes";
 
 export type Action = "send_agent" | "quote" | "requote" | "send_quote" | "confirm" | "lose";
@@ -91,10 +91,10 @@ export function EnquiryStageActions({
   const [open, setOpen] = useState<Action | null>(null);
   // Confirming waits for a manager's approval of the quote (pending), or a requote after a rejection.
   const blocked = enquiry.approval_required && (enquiry.approval_status === "pending" || enquiry.approval_status === "rejected");
-  // A quick enquiry can only be marked lost until its full details are saved.
+  // A quick enquiry can be quoted; ordering and agents wait for its full details.
   const actions = availableActions(enquiry.status).filter(
     // "Send to client" needs saved options to offer.
-    (a) => (!only || only.includes(a)) && !(a === "confirm" && blocked) && !(enquiry.details_pending && a !== "lose") && !(a === "send_quote" && !enquiry.quote_options.length),
+    (a) => (!only || only.includes(a)) && !(a === "confirm" && blocked) && !(enquiry.details_pending && blockedByPendingDetails(a)) && !(a === "send_quote" && !enquiry.quote_options.length),
   );
   if (actions.length === 0) return null;
 

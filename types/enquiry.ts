@@ -413,3 +413,9 @@ export const lostReasonLabels: Record<LostReason, string> = {
 export const isLostReason = (v: unknown): v is LostReason => typeof v === "string" && (lostReasons as readonly string[]).includes(v);
 /** The reason as shown everywhere: "High rate — remark". */
 export const lostReasonText = (reason: LostReason, remark?: string | null) => (remark ? `${lostReasonLabels[reason]} — ${remark}` : lostReasonLabels[reason]);
+
+/**
+ * A quick enquiry (details pending) can be quoted and its options sent to the client; creating the order and asking
+ * agents need the full shipment details first.
+ */
+export const blockedByPendingDetails = (action: string) => action === "confirm" || action === "send_agent";

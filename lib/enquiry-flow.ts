@@ -6,7 +6,7 @@ import { syncOrderPayments, isFullyPaid } from "@/lib/order-payments";
 import { missingContactFields, contactRequiredMessage } from "@/lib/client-contact";
 import { BLACKLISTED_ERROR, applyClientStatus, revalidateClientViews, statusAfterOrder } from "@/lib/client-status-flow";
 import { revalidateEnquiryPages } from "@/lib/enquiries";
-import { enquiryRef, isLostReason, lostReasonText, type EnquiryStatus } from "@/types/enquiry";
+import { blockedByPendingDetails, enquiryRef, isLostReason, lostReasonText, type EnquiryStatus } from "@/types/enquiry";
 import { REVISION_TASK_CATEGORY } from "@/types/task";
 import type { OrderStatus } from "@/types/order";
 
@@ -177,7 +177,7 @@ export async function applyEnquiryAction(
         requested_by_id: actor.id,
         data: { cost, profit, payment_mode: enquiry.payment_mode, credit_days: enquiry.credit_days, ...route },
       });
-    if (enquiry.details_pending && action !== "lose") throw new FlowError("Fill in the full enquiry details first (Complete details)", 409);
+    if (enquiry.details_pending && blockedByPendingDetails(action)) throw new FlowError("Fill in the full enquiry details first (Complete details)", 409);
     if (!FROM[action].includes(from)) {
       throw new FlowError(`An enquiry that is ${from.replace(/_/g, " ")} can't be ${ACTION_VERB[action]}`);
     }
