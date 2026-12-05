@@ -38,3 +38,11 @@ export function swapModes(main: ModeDetails, extras: ModeDetails[], to: string):
 
 /** An option / agent request with no mode priced the main mode it was saved under; after a swap it keeps that mode. */
 export const optionModeAfterSwap = (optionMode: string | null, oldMain: string) => optionMode ?? oldMain;
+
+/**
+ * A mode (main or extra) an edit would drop while options or agent requests are tagged with it (they'd lose their
+ * route), or null. Untagged (null) ones follow the main mode.
+ */
+export function modeLeftBehind(current: { main: string; extras: string[] }, next: { main: string; extras: string[] }, tagged: (string | null)[]) {
+  return removedModeInUse([current.main, ...current.extras], [next.main, ...next.extras], tagged);
+}

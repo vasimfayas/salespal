@@ -68,8 +68,12 @@ export function AgentQuotes({
 
   // An agent who replied to the rate request: their rate starts the first line's cost.
   // The mode the agent was asked to price (a new option for them starts on it).
-  const replyMode = (agentId: string) => enquiry.agent_requests.find((r) => String(r.agent_id) === agentId)?.mode ?? enquiry.mode;
   const modes = [enquiry.mode, ...enquiry.extra_modes.map((m) => m.mode)];
+  // A mode removed since the request was sent falls back to the main one.
+  const replyMode = (agentId: string) => {
+    const asked = enquiry.agent_requests.find((r) => String(r.agent_id) === agentId)?.mode;
+    return asked && modes.includes(asked) ? asked : enquiry.mode;
+  };
   const replyCost = (agentId: string) => enquiry.agent_requests.find((r) => String(r.agent_id) === agentId && r.cost !== null)?.cost ?? null;
   const pickAgent = (agentId: string) =>
     setDraft((d) => {

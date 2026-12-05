@@ -76,3 +76,15 @@ test("options saved before modes existed keep the old main mode after a swap", a
   assert.equal(optionModeAfterSwap(null, "sea"), "sea");
   assert.equal(optionModeAfterSwap("air", "sea"), "air");
 });
+
+test("an edit can't drop a mode (main or extra) that options or agent requests priced", async () => {
+  const { modeLeftBehind } = await import("../lib/enquiry-modes");
+  // Main sea → land with sea options: refused.
+  assert.equal(modeLeftBehind({ main: "sea", extras: [] }, { main: "land", extras: [] }, ["sea"]), "sea");
+  // Sea kept as an extra: fine.
+  assert.equal(modeLeftBehind({ main: "sea", extras: [] }, { main: "land", extras: ["sea"] }, ["sea"]), null);
+  // Untagged (old) options follow the main mode: fine.
+  assert.equal(modeLeftBehind({ main: "sea", extras: [] }, { main: "land", extras: [] }, [null]), null);
+  // Removing the air extra while an agent request is tagged air: refused.
+  assert.equal(modeLeftBehind({ main: "sea", extras: ["air"] }, { main: "sea", extras: [] }, ["air"]), "air");
+});

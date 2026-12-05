@@ -4,7 +4,7 @@ import { getToken } from "next-auth/jwt";
 import { prisma } from "@/lib/prisma";
 import { getTokenUserId, hasRole } from "@/lib/scoping";
 import { enquiryScopeWhere, revalidateEnquiryPages } from "@/lib/enquiries";
-import { readModeOption, removedModeInUse, sortModes, modeOptionData } from "@/lib/enquiry-modes";
+import { modeLeftBehind, readModeOption, sortModes, modeOptionData } from "@/lib/enquiry-modes";
 import { titleCase } from "@/lib/utils";
 import { ENQUIRY_FIELD_LABELS, enquiryDetailsData, parseEnquiryDetails, type EnquiryDetails } from "@/lib/enquiry-fields";
 import { packagesKey, readPackages } from "@/lib/freight";
@@ -44,13 +44,22 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
         ? true // derived from the lines; older enquiries never stored it
         : comparable(enquiry[key]) === comparable(details.data[key]);
   // Extra modes live in their own table: compared as a set, and one that options are tagged with can't be removed.
-  const [currentModes, optionModes] = await Promise.all([
+  const [currentModes, optionModes, requestModes] = await Promise.all([
     prisma.enquiryModeOption.findMany({ where: { enquiry_id: enquiry.id } }),
     prisma.enquiryQuoteOption.findMany({ where: { enquiry_id: enquiry.id }, select: { mode: true } }),
+    // Rate requests still waiting for the agent's reply: their link shows that mode's route.
+    prisma.enquiryAgentRequest.findMany({ where: { enquiry_id: enquiry.id, replied_at: null }, select: { mode: true } }),
   ]);
   const nextModes = sortModes(details.data.extra_modes);
-  const inUse = removedModeInUse(currentModes.map((m) => m.mode), nextModes.map((m) => m.mode), optionModes.map((o) => o.mode));
-  if (inUse) return NextResponse.json({ error: `${titleCase(inUse)} has options. Delete its options first.` }, { status: 400 });
+  const inUse = modeLeftBehind(
+    { main: enquiry.mode, extras: currentModes.map((m) => m.mode) },
+    { main: details.data.mode, extras: nextModes.map((m) => m.mode) },
+    [...optionModes, ...requestModes].map((o) => o.mode),
+  );
+  if (inUse) {
+    const name = ({ sea: "Sea", air: "Air", land: "Road" } as Record<string, string>)[inUse] ?? titleCase(inUse);
+    return NextResponse.json({ error: `${name} has options or an open agent request. Keep ${name} as a mode, or delete its options first.` }, { status: 400 });
+  }
   const modesChanged = JSON.stringify(sortModes(currentModes.map(readModeOption))) !== JSON.stringify(nextModes);
   const changed: string[] = (Object.keys(details.data) as (keyof EnquiryDetails)[]).filter((key) =>
     key === "extra_modes" ? modesChanged : !same(key),
