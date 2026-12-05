@@ -53,3 +53,26 @@ test("withMode shows the enquiry through an extra mode: its route and equipment,
   assert.deepEqual(air.packages, sea.packages);
   assert.equal(withMode(sea, undefined), sea);
 });
+
+const seaMain = { mode: "sea", from: "Qingdao", to: "Hamad Port", job_ref: "SIFL", service_type: "40hc", containers: [{ type: "40hc" as const, qty: 2 }], reefer_temp: null, gauge: null, truck_type: null };
+const airExtra = { mode: "air", from: "Beijing", to: "Hamad International Airport", job_ref: "AIGN", service_type: null, containers: null, reefer_temp: null, gauge: null, truck_type: null };
+
+test("swapModes makes the extra mode main and keeps the old main as an extra", async () => {
+  const { swapModes } = await import("../lib/enquiry-modes");
+  const r = swapModes(seaMain, [airExtra], "air");
+  assert.ok(r);
+  assert.deepEqual(r.main, airExtra);
+  assert.deepEqual(r.extras, [seaMain]);
+});
+
+test("swapModes refuses a mode that isn't an extra (missing or already main)", async () => {
+  const { swapModes } = await import("../lib/enquiry-modes");
+  assert.equal(swapModes(seaMain, [airExtra], "land"), null);
+  assert.equal(swapModes(seaMain, [airExtra], "sea"), null);
+});
+
+test("options saved before modes existed keep the old main mode after a swap", async () => {
+  const { optionModeAfterSwap } = await import("../lib/enquiry-modes");
+  assert.equal(optionModeAfterSwap(null, "sea"), "sea");
+  assert.equal(optionModeAfterSwap("air", "sea"), "air");
+});

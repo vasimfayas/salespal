@@ -13,6 +13,8 @@ import type { OrderStatus } from "@/types/order";
 import { num } from "@/lib/decimal";
 import { parseQuoteLines, quoteTotals, readQuoteLines } from "@/lib/quote-lines";
 import { optionTitle } from "@/lib/quote-option-groups";
+import { modeOptionData, optionModeAfterSwap, readModeOption, swapModes } from "@/lib/enquiry-modes";
+import { cargoTotals, isDimensionUnit, readPackages, DEFAULT_DIMENSION_UNIT } from "@/lib/freight";
 import { SUPER_ADMIN_ROLE } from "@/lib/roles";
 import { enquiryNeedsApproval, submitApproval } from "@/lib/approvals";
 /**
@@ -103,6 +105,39 @@ const ACTION_VERB: Record<EnquiryAction, string> = {
   lose: "marked lost",
 };
 
+const MODE_NAME: Record<string, string> = { sea: "Sea", air: "Air", land: "Road" };
+
+/**
+ * Quoting with an option of an extra mode: that mode becomes the main one (route, job ref, equipment, chargeable
+ * weight for its divisor) and the old main becomes an extra. Options and agent requests saved without a mode are
+ * tagged with the old main mode first, so they keep pointing at what they priced.
+ */
+async function switchMode(
+  tx: Tx,
+  enquiry: Prisma.EnquiryGetPayload<{ include: { modeOptions: true } }>,
+  to: string,
+  actorId: number,
+) {
+  const oldMain = enquiry.mode;
+  const tagged = { mode: optionModeAfterSwap(null, oldMain) };
+  await tx.enquiryQuoteOption.updateMany({ where: { enquiry_id: enquiry.id, mode: null }, data: tagged });
+  await tx.enquiryAgentRequest.updateMany({ where: { enquiry_id: enquiry.id, mode: null }, data: tagged });
+  const swapped = swapModes(readModeOption({ ...enquiry, job_ref: enquiry.job_ref ?? "" }), enquiry.modeOptions.map(readModeOption), to);
+  if (!swapped) throw new FlowError("That mode was removed from the enquiry", 409);
+  const packages = readPackages(enquiry.packages);
+  const unit = isDimensionUnit(enquiry.dimension_unit) ? enquiry.dimension_unit : DEFAULT_DIMENSION_UNIT;
+  const totals = cargoTotals(packages, unit, to, enquiry.actual_weight?.toNumber() ?? null, {
+    pieces: enquiry.pieces,
+    cbm: enquiry.cbm?.toNumber() ?? null,
+    volumetricWeight: enquiry.volumetric_weight?.toNumber() ?? null,
+  });
+  await tx.enquiryModeOption.deleteMany({ where: { enquiry_id: enquiry.id } });
+  await tx.enquiryModeOption.createMany({ data: swapped.extras.map((m) => ({ ...modeOptionData(m), enquiry_id: enquiry.id })) });
+  await tx.enquiry.update({ where: { id: enquiry.id }, data: { ...modeOptionData(swapped.main), chargeable_weight: totals.chargeableWeight } });
+  await logEvent(tx, { enquiry_id: enquiry.id, action: "mode_switched", note: `Switched to ${MODE_NAME[to] ?? to} from ${MODE_NAME[oldMain] ?? oldMain}`, created_by_id: actorId });
+  return { mode: swapped.main.mode, from: swapped.main.from, to: swapped.main.to };
+}
+
 /** Applies one stage action to an enquiry the caller has already scoped. Returns the new status and any order created. */
 export async function applyEnquiryAction(
   enquiryId: number,
@@ -123,6 +158,7 @@ export async function applyEnquiryAction(
       where: { id: enquiryId },
       include: {
         order: { select: { id: true } },
+        modeOptions: true,
         client: {
           select: { id: true, status: true, assigned_salesman_id: true, contact_person_name: true, contact_no: true, contact_person_designation: true, credit_approved: true, credit_days_approved: true },
         },
@@ -130,6 +166,8 @@ export async function applyEnquiryAction(
     });
     const from = enquiry.status as EnquiryStatus;
     const needsApproval = enquiryNeedsApproval(enquiry, enquiry.client);
+    // The route the quote is for; a quote from another mode's option switches it (below).
+    const route = { mode: enquiry.mode, from: enquiry.from, to: enquiry.to };
     const askApproval = (cost: number, profit: number) =>
       submitApproval(tx, {
         type: "enquiry",
@@ -137,7 +175,7 @@ export async function applyEnquiryAction(
         client_id: enquiry.client_id,
         enquiry_id: enquiry.id,
         requested_by_id: actor.id,
-        data: { cost, profit, payment_mode: enquiry.payment_mode, credit_days: enquiry.credit_days, mode: enquiry.mode, from: enquiry.from, to: enquiry.to },
+        data: { cost, profit, payment_mode: enquiry.payment_mode, credit_days: enquiry.credit_days, ...route },
       });
     if (enquiry.details_pending && action !== "lose") throw new FlowError("Fill in the full enquiry details first (Complete details)", 409);
     if (!FROM[action].includes(from)) {
@@ -162,6 +200,7 @@ export async function applyEnquiryAction(
         quoteLines = lines;
         optionId = option.id;
         note = `Quote from ${optionTitle({ agent: option.agent_name })}`;
+        if (option.mode && option.mode !== enquiry.mode) Object.assign(route, await switchMode(tx, enquiry, option.mode, actor.id));
       } else if (body.lines !== undefined) {
         const parsed = parseQuoteLines(body.lines);
         if ("error" in parsed) throw new FlowError(parsed.error, 400);

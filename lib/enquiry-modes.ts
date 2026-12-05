@@ -28,3 +28,13 @@ export function readModeOption(row: {
 
 
 export { withMode } from "@/lib/mode-view";
+
+/** Using an option of extra mode `to`: it becomes the main mode and the old main joins the extras. Null when `to` isn't an extra. */
+export function swapModes(main: ModeDetails, extras: ModeDetails[], to: string): { main: ModeDetails; extras: ModeDetails[] } | null {
+  const next = extras.find((m) => m.mode === to);
+  if (!next || to === main.mode) return null;
+  return { main: next, extras: sortModes([...extras.filter((m) => m !== next), main]) };
+}
+
+/** An option / agent request with no mode priced the main mode it was saved under; after a swap it keeps that mode. */
+export const optionModeAfterSwap = (optionMode: string | null, oldMain: string) => optionMode ?? oldMain;
