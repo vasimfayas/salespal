@@ -232,7 +232,7 @@ export function SendToAgentDialog({ enquiry, open, onClose, onSent }: { enquiry:
               </DialogFooter>
             </>
           ) : (
-            <form onSubmit={submit}>
+            <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
               <DialogBody className={cn("space-y-3", step === "review" && "hidden")}>
                 {enquiry.extra_modes.length > 0 && (
                   <div role="radiogroup" aria-label="Mode to price" className="flex flex-wrap gap-1 rounded-control bg-muted p-1">

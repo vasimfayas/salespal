@@ -164,7 +164,7 @@ export function AgentQuotes({
 
   if (draft) {
     return (
-      <form onSubmit={saveDraft}>
+      <form onSubmit={saveDraft} className="flex min-h-0 flex-1 flex-col">
         <DialogBody className="space-y-4">
           {error && <p role="alert" className="rounded-control bg-danger-soft px-3 py-2 text-sm text-danger-foreground">{error}</p>}
           <label className="block">

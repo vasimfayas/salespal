@@ -163,8 +163,8 @@ function SendQuoteBody({ enquiry, onClose, onSent }: { enquiry: EnquiryListItem;
 
   return (
     <DialogContent size="lg" title={`Send ${enquiry.ref} quote to client`} description="The client sees each charge with its selling price and the total, never cost, profit or the agent.">
-      <form onSubmit={send}>
-        <DialogBody className="space-y-4">
+      <form onSubmit={send} className="flex min-h-0 flex-1 flex-col">
+        <DialogBody className="min-h-0 flex-1 space-y-4">
           {error && (
             <p role="alert" className="rounded-control bg-danger-soft px-3 py-2 text-sm font-medium text-danger-foreground">
               {error}
