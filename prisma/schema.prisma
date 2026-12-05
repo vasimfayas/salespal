@@ -558,6 +558,7 @@ model Enquiry {
   events                   EnquiryEvent[]
   agentRequests            EnquiryAgentRequest[]
   quoteOptions             EnquiryQuoteOption[]
+  modeOptions              EnquiryModeOption[]
   approvalRequests         ApprovalRequest[]
 
   @@index([org_id])
@@ -678,6 +679,8 @@ model EnquiryAgentRequest {
   token      String    @unique
   sent_by_id Int
   sent_at    DateTime  @default(now())
+  /// The mode the agent was asked to price. Null = the enquiry's main mode (requests sent before modes).
+  mode       String?
   /// The agent's reply: their cost and any terms (validity, transit time…).
   cost       Decimal?  @db.Decimal(12, 2)
   notes      String?
@@ -691,6 +694,30 @@ model EnquiryAgentRequest {
   @@map("enquiry_agent_requests")
 }
 
+/// Another mode the client wants priced on the same enquiry (e.g. Air next to a Sea enquiry): its own route, job ref
+/// and equipment; cargo is shared. Using an option of this mode swaps it with the enquiry's main mode (lib/enquiry-modes.ts).
+model EnquiryModeOption {
+  id           Int      @id @default(autoincrement())
+  enquiry_id   Int
+  /// sea | air | land; never the enquiry's main mode.
+  mode         String
+  from         String
+  to           String
+  job_ref      String
+  service_type String?
+  /// Sea FCL counts [{ type, qty, temps? }] (types/enquiry.ts).
+  containers   Json?
+  reefer_temp  Decimal? @db.Decimal(4, 1)
+  gauge        String?
+  truck_type   String?
+  created_at   DateTime @default(now())
+  updated_at   DateTime @updatedAt
+  enquiry      Enquiry  @relation(fields: [enquiry_id], references: [id], onDelete: Cascade)
+
+  @@unique([enquiry_id, mode])
+  @@map("enquiry_mode_options")
+}
+
 /// One agent's priced charges for an enquiry. Several are saved side by side; choosing one copies its
 /// lines into the enquiry's quote (quote_lines + provisional cost / profit) through the quote / requote action.
 model EnquiryQuoteOption {
@@ -699,6 +726,8 @@ model EnquiryQuoteOption {
   agent_id      Int?
   /// Agent's name when saved, kept if the agent is later removed. Null = no agent yet (assigned later).
   agent_name    String?
+  /// The mode this option prices (sea | air | land). Null = the enquiry's main mode (options saved before modes).
+  mode          String?
   /// [{ label, cost, selling }] (lib/quote-lines.ts)
   lines         Json
   cost          Decimal  @db.Decimal(12, 2)

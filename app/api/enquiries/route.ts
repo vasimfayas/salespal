@@ -5,6 +5,7 @@ import { getTokenUserId, hasRole } from "@/lib/scoping";
 import { applyClientStatus, revalidateClientViews } from "@/lib/client-status-flow";
 import { getEnquiriesPage, resolveEnquiryClient, revalidateEnquiryPages } from "@/lib/enquiries";
 import { enquiryDetailsData, parseEnquiryDetails } from "@/lib/enquiry-fields";
+import { modeOptionData } from "@/lib/enquiry-modes";
 import { parseQuoteLines } from "@/lib/quote-lines";
 import { clearanceJobRefs, enquiryModes, enquiryRef, MAX_CONTAINERS_PER_TYPE, primaryContainer, readContainers } from "@/types/enquiry";
 
@@ -66,6 +67,9 @@ export async function POST(request: NextRequest) {
         created_by_id: getTokenUserId(token),
       },
     });
+    if ("data" in details && details.data.extra_modes.length) {
+      await tx.enquiryModeOption.createMany({ data: details.data.extra_modes.map((m) => ({ ...modeOptionData(m), enquiry_id: created.id })) });
+    }
     await tx.enquiryEvent.create({
       data: {
         enquiry_id: created.id,

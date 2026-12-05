@@ -15,6 +15,7 @@ import { intParam, literal, pageParam, paging, param, sizeParam, type Paged, typ
 import { isOwnerRole } from "@/lib/roles";
 import { enquiryNeedsApproval } from "@/lib/approvals";
 import { flaggedTaskWhere } from "@/lib/enquiry-follow-ups";
+import { readModeOption, sortModes } from "@/lib/enquiry-modes";
 
 /** Salesmen: own. Managers: own + their salesmen's. Accountants / operations: their assigned companies'. Owner: all. */
 export async function enquiryScopeWhere(token: ScopedToken): Promise<Prisma.EnquiryWhereInput> {
@@ -42,6 +43,7 @@ const enquiryListInclude = () => ({
   followUpTasks: { where: flaggedTaskWhere(), select: { id: true } },
   agentRequests: { include: { agent: { select: { name: true, email: true } } }, orderBy: { sent_at: "desc" } },
   quoteOptions: { orderBy: { created_at: "asc" } },
+  modeOptions: true,
 }) satisfies Prisma.EnquiryInclude;
 
 type EnquiryWithList = Prisma.EnquiryGetPayload<{ include: ReturnType<typeof enquiryListInclude> }>;
@@ -61,6 +63,7 @@ function toListItem(e: EnquiryWithList): EnquiryListItem {
     enquiry_date: e.enquiry_date.toISOString().slice(0, 10),
     mode: e.mode,
     direction: e.direction,
+    extra_modes: sortModes(e.modeOptions.map(readModeOption)),
     from: e.from,
     to: e.to,
     collection_address: e.collection_address,
@@ -123,6 +126,7 @@ function toListItem(e: EnquiryWithList): EnquiryListItem {
     agent_requests: e.agentRequests.map((r) => ({
       id: r.id,
       agent_id: r.agent_id,
+      mode: r.mode,
       agent: r.agent.name,
       email: r.agent.email,
       sent_at: r.sent_at.toISOString(),
@@ -136,6 +140,7 @@ function toListItem(e: EnquiryWithList): EnquiryListItem {
       id: o.id,
       agent_id: o.agent_id,
       agent: o.agent_name,
+      mode: o.mode,
       lines: readQuoteLines(o.lines),
       cost: o.cost.toNumber(),
       selling: o.selling.toNumber(),

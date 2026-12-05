@@ -91,6 +91,7 @@ export function AgentQuotes({
         id: draft.id ?? res.option.id,
         agent_id: body.agent_id,
         agent: body.agent_id === null ? null : agents?.find((a) => a.id === body.agent_id)?.name ?? options.find((o) => o.id === draft.id)?.agent ?? "Agent",
+        mode: options.find((o) => o.id === draft.id)?.mode ?? null,
         lines,
         cost,
         selling,

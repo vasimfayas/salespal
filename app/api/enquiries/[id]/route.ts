@@ -4,6 +4,8 @@ import { getToken } from "next-auth/jwt";
 import { prisma } from "@/lib/prisma";
 import { getTokenUserId, hasRole } from "@/lib/scoping";
 import { enquiryScopeWhere, revalidateEnquiryPages } from "@/lib/enquiries";
+import { readModeOption, removedModeInUse, sortModes, modeOptionData } from "@/lib/enquiry-modes";
+import { titleCase } from "@/lib/utils";
 import { ENQUIRY_FIELD_LABELS, enquiryDetailsData, parseEnquiryDetails, type EnquiryDetails } from "@/lib/enquiry-fields";
 import { packagesKey, readPackages } from "@/lib/freight";
 import { readContainers } from "@/types/enquiry";
@@ -41,8 +43,18 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
       : key === "pieces" && enquiry.pieces === null && details.data.packages
         ? true // derived from the lines; older enquiries never stored it
         : comparable(enquiry[key]) === comparable(details.data[key]);
-  // Extra modes are compared separately (their own table).
-  const changed: string[] = (Object.keys(details.data) as (keyof EnquiryDetails)[]).filter((key) => key !== "extra_modes" && !same(key as Exclude<keyof EnquiryDetails, "extra_modes">));
+  // Extra modes live in their own table: compared as a set, and one that options are tagged with can't be removed.
+  const [currentModes, optionModes] = await Promise.all([
+    prisma.enquiryModeOption.findMany({ where: { enquiry_id: enquiry.id } }),
+    prisma.enquiryQuoteOption.findMany({ where: { enquiry_id: enquiry.id }, select: { mode: true } }),
+  ]);
+  const nextModes = sortModes(details.data.extra_modes);
+  const inUse = removedModeInUse(currentModes.map((m) => m.mode), nextModes.map((m) => m.mode), optionModes.map((o) => o.mode));
+  if (inUse) return NextResponse.json({ error: `${titleCase(inUse)} has options. Delete its options first.` }, { status: 400 });
+  const modesChanged = JSON.stringify(sortModes(currentModes.map(readModeOption))) !== JSON.stringify(nextModes);
+  const changed: string[] = (Object.keys(details.data) as (keyof EnquiryDetails)[]).filter((key) =>
+    key === "extra_modes" ? modesChanged : !same(key),
+  );
   if (needsApproval !== enquiry.needs_approval) changed.push("needs_approval");
   // Saving the full form completes a quick enquiry, even if nothing else changed.
   if (enquiry.details_pending) changed.push("details_pending");
@@ -51,6 +63,18 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
 
   await prisma.$transaction([
     prisma.enquiry.update({ where: { id: enquiry.id }, data: { ...enquiryDetailsData(details.data), needs_approval: needsApproval, details_pending: false } }),
+    ...(modesChanged
+      ? [
+          prisma.enquiryModeOption.deleteMany({ where: { enquiry_id: enquiry.id, mode: { notIn: nextModes.map((m) => m.mode) } } }),
+          ...nextModes.map((m) =>
+            prisma.enquiryModeOption.upsert({
+              where: { enquiry_id_mode: { enquiry_id: enquiry.id, mode: m.mode } },
+              create: { ...modeOptionData(m), enquiry_id: enquiry.id },
+              update: modeOptionData(m),
+            }),
+          ),
+        ]
+      : []),
     prisma.enquiryEvent.create({
       data: {
         enquiry_id: enquiry.id,

@@ -1,0 +1,27 @@
+import { Prisma } from "@prisma/client";
+import type { ModeDetails } from "@/lib/enquiry-fields";
+import { readContainers } from "@/types/enquiry";
+
+/** Extra modes are listed sea, air, land. */
+const ORDER = ["sea", "air", "land"];
+export const sortModes = <T extends { mode: string }>(list: T[]) => [...list].sort((a, b) => ORDER.indexOf(a.mode) - ORDER.indexOf(b.mode));
+
+/** The first extra mode being removed that options are still tagged with (they'd lose their route), or null. */
+export function removedModeInUse(current: string[], next: string[], optionModes: (string | null)[]): string | null {
+  return current.find((m) => !next.includes(m) && optionModes.includes(m)) ?? null;
+}
+
+/** ModeDetails as enquiry_mode_options write data (a null JSON column has to be written as DbNull). */
+export const modeOptionData = (d: ModeDetails) => ({ ...d, containers: d.containers ?? Prisma.DbNull });
+
+/** A stored enquiry_mode_options row back as ModeDetails. */
+export function readModeOption(row: {
+  mode: string; from: string; to: string; job_ref: string; service_type: string | null; containers: unknown;
+  reefer_temp: Prisma.Decimal | null; gauge: string | null; truck_type: string | null;
+}): ModeDetails {
+  const containers = readContainers(row.containers);
+  return {
+    mode: row.mode, from: row.from, to: row.to, job_ref: row.job_ref, service_type: row.service_type,
+    containers: containers.length ? containers : null, reefer_temp: row.reefer_temp?.toNumber() ?? null, gauge: row.gauge, truck_type: row.truck_type,
+  };
+}

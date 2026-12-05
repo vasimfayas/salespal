@@ -289,6 +289,19 @@ export const enquiryPriorities = [
 export type EnquiryPriority = (typeof enquiryPriorities)[number]["value"];
 export const isEnquiryPriority = (v: unknown): v is EnquiryPriority => enquiryPriorities.some((p) => p.value === v);
 
+/** An extra mode of an enquiry (same shape as ModeDetails in lib/enquiry-fields.ts). */
+export type ExtraMode = {
+  mode: string;
+  from: string;
+  to: string;
+  job_ref: string;
+  service_type: string | null;
+  containers: ContainerCount[] | null;
+  reefer_temp: number | null;
+  gauge: string | null;
+  truck_type: string | null;
+};
+
 export type EnquiryListItem = {
   id: number;
   ref: string;
@@ -306,6 +319,8 @@ export type EnquiryListItem = {
   mode: string;
   /** import | export; null on enquiries raised before it was added. */
   direction: string | null;
+  /** Other modes the client wants priced, each with its own route, job ref and equipment (sea, air, land order). */
+  extra_modes: ExtraMode[];
   from: string;
   to: string;
   /** Pickup / collection address. */
@@ -376,9 +391,9 @@ export type EnquiryListItem = {
   client_form: { email: string | null; sent_at: string | null; path: string } | null;
   /** "Send to agent" rate requests, newest first: the agent's cost once they reply, and their link (/agent-quote/<token>). */
   /** Agent quote options saved for this enquiry (lib/quote-lines.ts); the chosen one is the current quote. */
-  quote_options: { id: number; agent_id: number | null; agent: string | null; lines: QuoteLine[]; cost: number; selling: number; updated_at: string }[];
+  quote_options: { id: number; agent_id: number | null; agent: string | null; mode: string | null; lines: QuoteLine[]; cost: number; selling: number; updated_at: string }[];
   selected_quote_option_id: number | null;
-  agent_requests: { id: number; agent_id: number; agent: string; email: string; sent_at: string; cost: number | null; notes: string | null; replied_at: string | null; path: string }[];
+  agent_requests: { id: number; agent_id: number; mode: string | null; agent: string; email: string; sent_at: string; cost: number | null; notes: string | null; replied_at: string | null; path: string }[];
   /** Set once the client submitted the form: who signed, when, and the signature image. */
   client_signature: { name: string; at: string; url: string } | null;
 };

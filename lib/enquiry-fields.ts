@@ -1,23 +1,10 @@
 import { Prisma } from "@prisma/client";
 import { parseDateOnly } from "@/lib/salesman-targets";
 import { cargoTotals, packageTypes, DEFAULT_DIMENSION_UNIT, DEFAULT_WEIGHT_UNIT, isDimensionUnit, isWeightUnit, toKg, type WeightUnit, MAX_PACKAGE_LINES, round3, type CargoPackage, type DimensionUnit } from "@/lib/freight";
-import { enquiryDirections, enquiryModes, enquiryPaymentModes, gauges, incoterms, jobRefs, needsGauge, MAX_CONTAINERS_PER_TYPE, needsReeferTemp, primaryContainer, readContainers, firstReeferTemp, isReefer, REEFER_TEMP_MAX, REEFER_TEMP_MIN, seaContainerTypes, seaServiceTypes, truckTypes, type ContainerCount, type JobRef } from "@/types/enquiry";
+import { enquiryDirections, enquiryModes, enquiryPaymentModes, gauges, incoterms, jobRefs, needsGauge, MAX_CONTAINERS_PER_TYPE, needsReeferTemp, primaryContainer, readContainers, firstReeferTemp, isReefer, REEFER_TEMP_MAX, REEFER_TEMP_MIN, seaContainerTypes, seaServiceTypes, truckTypes, type ContainerCount, type ExtraMode, type JobRef } from "@/types/enquiry";
 
 /** What differs per transport mode: route, job ref and equipment. The main mode and each extra mode have one. */
-export type ModeDetails = {
-  mode: string;
-  from: string;
-  to: string;
-  job_ref: string;
-  service_type: string | null;
-  /** Sea FCL: how many of each container type; null for other services / modes. */
-  containers: ContainerCount[] | null;
-  /** °C, reefer containers / reefer trucks only. */
-  reefer_temp: number | null;
-  /** ig | og, open top containers only. */
-  gauge: string | null;
-  truck_type: string | null;
-};
+export type ModeDetails = ExtraMode;
 
 /** The shipment details of an enquiry (everything but client, figures and status). Shared by create and edit. */
 export type EnquiryDetails = ModeDetails & {

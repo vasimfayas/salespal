@@ -32,3 +32,10 @@ test("parseModeDetails rejects a job ref and a missing route like the main form"
   assert.ok("error" in parseModeDetails({ ...air, job_ref: "NOPE" }));
   assert.ok("error" in parseModeDetails({ ...air, to: "" }));
 });
+
+test("an extra mode with options can't be removed; one without options can", async () => {
+  const { removedModeInUse } = await import("../lib/enquiry-modes");
+  assert.equal(removedModeInUse(["air"], [], ["air", null]), "air");
+  assert.equal(removedModeInUse(["air"], [], [null]), null);
+  assert.equal(removedModeInUse(["air", "land"], ["air"], ["air"]), null);
+});
