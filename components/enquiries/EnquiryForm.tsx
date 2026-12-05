@@ -35,7 +35,7 @@ import {
   isReefer,
   clearanceJobRefs,
   isClearanceJobRef,
-  fromIsOptional,
+  optionalRouteEnd,
   seaContainerTypes,
   seaServiceTypeCodes,
   truckTypeLabels,
@@ -210,6 +210,8 @@ export function EnquiryForm({
   // Functional, so two autofills in one render (main route + an extra mode) don't overwrite each other.
   const patch = (p: Partial<EnquiryFormState>) => setForm((f) => ({ ...f, ...p }));
   const clearanceOnly = isClearanceJobRef(form.job_ref);
+  // Clearance only: just our end of the route is needed (From optional on import, To on export).
+  const optionalEnd = optionalRouteEnd(form.job_ref, form.direction);
   // The browser's own "required" check blocks the save; for hidden inputs (chips, equipment) its bubble can't show,
   // so say which field it is in the footer and scroll to it.
   const [invalid, setInvalid] = useState<string | null>(null);
@@ -379,9 +381,9 @@ export function EnquiryForm({
         {/* 3 · Route */}
         <Section title="Route" hint="Pick a port or airport (search by name, code or country), or type any place.">
           <div className="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
-            <LocationPicker id="enq-from" label={fromIsOptional(form.job_ref, form.direction) ? "From (optional)" : "From"} required={!fromIsOptional(form.job_ref, form.direction)} mode={form.mode} value={form.from} onChange={(from) => patch({ from })} placeholder="Origin port, airport or city" />
+            <LocationPicker id="enq-from" label={optionalEnd === "from" ? "From (optional)" : "From"} required={optionalEnd !== "from"} mode={form.mode} value={form.from} onChange={(from) => patch({ from })} placeholder="Origin port, airport or city" />
             <ArrowRight className="mb-3 hidden size-4 text-muted-foreground sm:block" aria-hidden />
-            <LocationPicker id="enq-to" label="To" required mode={form.mode} value={form.to} onChange={(to) => patch({ to })} placeholder="Destination port, airport or city" />
+            <LocationPicker id="enq-to" label={optionalEnd === "to" ? "To (optional)" : "To"} required={optionalEnd !== "to"} mode={form.mode} value={form.to} onChange={(to) => patch({ to })} placeholder="Destination port, airport or city" />
           </div>
           <Textarea
             id="enq-collection-address"

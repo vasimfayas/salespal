@@ -7,7 +7,7 @@ import { LocationPicker } from "@/components/enquiries/LocationPicker";
 import { JobRefSelect, ModeEquipmentFields, type EquipmentInput } from "@/components/enquiries/ModeEquipmentFields";
 import { useHomeRoute } from "@/hooks/useHomeRoute";
 import type { EnquiryCompany } from "@/types/company";
-import { clearanceJobRefs, fromIsOptional, isClearanceJobRef, isReefer, type ExtraMode } from "@/types/enquiry";
+import { clearanceJobRefs, isClearanceJobRef, optionalRouteEnd, isReefer, type ExtraMode } from "@/types/enquiry";
 
 /** An extra mode as typed: its own route, job ref and equipment (strings while editing; sent to the API as-is). */
 export type ExtraModeInput = EquipmentInput & { mode: string; from: string; to: string; job_ref: string };
@@ -102,6 +102,7 @@ function ExtraModeCard({
 }) {
   const id = `enq-extra-${m.mode}`;
   useHomeRoute(company, m.mode, direction, m, onChange);
+  const optionalEnd = optionalRouteEnd(m.job_ref, direction);
   return (
     <section aria-labelledby={`${id}-title`} className="space-y-4 rounded-control border border-border p-3">
       <div className="flex items-center justify-between gap-2">
@@ -118,9 +119,9 @@ function ExtraModeCard({
         </p>
       )}
       <div className="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
-        <LocationPicker id={`${id}-from`} label={fromIsOptional(m.job_ref, direction) ? "From (optional)" : "From"} required={!fromIsOptional(m.job_ref, direction)} inline mode={m.mode} value={m.from} onChange={(from) => onChange({ from })} placeholder="Origin" />
+        <LocationPicker id={`${id}-from`} label={optionalEnd === "from" ? "From (optional)" : "From"} required={optionalEnd !== "from"} inline mode={m.mode} value={m.from} onChange={(from) => onChange({ from })} placeholder="Origin" />
         <ArrowRight className="mb-3 hidden size-4 text-muted-foreground sm:block" aria-hidden />
-        <LocationPicker id={`${id}-to`} label="To" required inline mode={m.mode} value={m.to} onChange={(to) => onChange({ to })} placeholder="Destination" />
+        <LocationPicker id={`${id}-to`} label={optionalEnd === "to" ? "To (optional)" : "To"} required={optionalEnd !== "to"} inline mode={m.mode} value={m.to} onChange={(to) => onChange({ to })} placeholder="Destination" />
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <JobRefSelect id={`${id}-job-ref`} mode={m.mode} value={m.job_ref} onChange={(job_ref) => onChange({ job_ref })} />

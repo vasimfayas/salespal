@@ -40,8 +40,14 @@ export const isClearanceJobRef = (ref: string | null | undefined) => ref === "AC
 
 export const enquiryDirections = ["import", "export"] as const;
 
-/** Clearance only on an import: the goods arrive here, so the origin (From) is optional; To is always needed. */
-export const fromIsOptional = (jobRef: string | null | undefined, direction: string | null | undefined) => isClearanceJobRef(jobRef) && direction === "import";
+/**
+ * Clearance only needs just our end of the route: on an import the origin (From) is optional, on an export the
+ * destination (To). Null = both are required.
+ */
+export function optionalRouteEnd(jobRef: string | null | undefined, direction: string | null | undefined): "from" | "to" | null {
+  if (!isClearanceJobRef(jobRef)) return null;
+  return direction === "import" ? "from" : direction === "export" ? "to" : null;
+}
 export type EnquiryDirection = (typeof enquiryDirections)[number];
 
 /** Sea freight service: an FCL container type, or a non-container service. */

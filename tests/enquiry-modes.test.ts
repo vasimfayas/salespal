@@ -93,9 +93,17 @@ test("clearance-only import needs no From; export or freight still does", () => 
   const clearance = { mode: "air", from: "", to: "Hamad International Airport, Qatar", job_ref: "ACLE" };
   const imp = parseModeDetails(clearance, "import");
   assert.ok("data" in imp && imp.data.from === "");
-  assert.deepEqual(parseModeDetails(clearance, "export"), { error: "From and To are required" });
+  assert.deepEqual(parseModeDetails(clearance, "export"), { error: "From is required" });
   assert.deepEqual(parseModeDetails({ ...clearance, job_ref: "AIGN" }, "import"), { error: "From and To are required" });
   assert.deepEqual(parseModeDetails({ ...clearance, to: "" }, "import"), { error: "To is required" });
   // An extra mode follows the enquiry's direction.
   assert.ok("data" in parseExtraModes([{ ...clearance, mode: "land", job_ref: "RCLE", truck_type: "flatbed" }], "sea", "import"));
+});
+
+test("clearance-only export needs no To; From is still required", () => {
+  const clearance = { mode: "sea", from: "Hamad Port, Qatar", to: "", job_ref: "SCLE", service_type: "lcl" };
+  const exp = parseModeDetails(clearance, "export");
+  assert.ok("data" in exp && exp.data.to === "");
+  assert.deepEqual(parseModeDetails({ ...clearance, from: "" }, "export"), { error: "From is required" });
+  assert.deepEqual(parseModeDetails({ ...clearance, job_ref: "SEFL" }, "export"), { error: "From and To are required" });
 });

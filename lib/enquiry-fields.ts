@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { parseDateOnly } from "@/lib/salesman-targets";
 import { cargoTotals, packageTypes, DEFAULT_DIMENSION_UNIT, DEFAULT_WEIGHT_UNIT, isDimensionUnit, isWeightUnit, toKg, type WeightUnit, MAX_PACKAGE_LINES, round3, type CargoPackage, type DimensionUnit } from "@/lib/freight";
-import { enquiryDirections, enquiryModes, enquiryPaymentModes, gauges, incoterms, jobRefs, needsGauge, MAX_CONTAINERS_PER_TYPE, needsReeferTemp, primaryContainer, readContainers, firstReeferTemp, isReefer, REEFER_TEMP_MAX, REEFER_TEMP_MIN, seaContainerTypes, seaServiceTypes, truckTypes, type ContainerCount, type ExtraMode, type JobRef, fromIsOptional } from "@/types/enquiry";
+import { enquiryDirections, enquiryModes, enquiryPaymentModes, gauges, incoterms, jobRefs, needsGauge, MAX_CONTAINERS_PER_TYPE, needsReeferTemp, primaryContainer, readContainers, firstReeferTemp, isReefer, REEFER_TEMP_MAX, REEFER_TEMP_MIN, seaContainerTypes, seaServiceTypes, truckTypes, type ContainerCount, type ExtraMode, type JobRef, optionalRouteEnd } from "@/types/enquiry";
 
 /** What differs per transport mode: route, job ref and equipment. The main mode and each extra mode have one. */
 export type ModeDetails = ExtraMode;
@@ -120,8 +120,10 @@ export function parseModeDetails(body: Record<string, unknown>, direction: unkno
   const reeferTemp = containerTemp ?? (needsReeferTemp(mode, serviceType, truckType) ? Number(body.reefer_temp) : null);
 
   if (!enquiryModes.includes(mode as never)) return { error: "Invalid mode of transport" };
-  if (!to && fromIsOptional(String(body.job_ref ?? ""), String(direction ?? ""))) return { error: "To is required" };
-  if (!to || (!from && !fromIsOptional(String(body.job_ref ?? ""), String(direction ?? "")))) return { error: "From and To are required" };
+  const optionalEnd = optionalRouteEnd(String(body.job_ref ?? ""), String(direction ?? ""));
+  if (optionalEnd === "from" && !to) return { error: "To is required" };
+  if (optionalEnd === "to" && !from) return { error: "From is required" };
+  if ((!from && optionalEnd !== "from") || (!to && optionalEnd !== "to")) return { error: "From and To are required" };
   if (!jobRefs.includes(body.job_ref as JobRef)) return { error: "Select a job ref" };
   if (containerList === undefined) return { error: `Container quantities must be whole numbers from 1 to ${MAX_CONTAINERS_PER_TYPE}` };
   if (parsedContainers === "temps") return { error: `Enter the temperature for each reefer container in °C (${REEFER_TEMP_MIN} to +${REEFER_TEMP_MAX})` };
