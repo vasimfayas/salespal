@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef, useState } from "react";
 import { ArrowRight, Loader2, Plane, Ship, Truck, X, type LucideIcon } from "lucide-react";
 import { ClientPicker } from "@/components/clients/ClientPicker";
 import { LocationPicker } from "@/components/enquiries/LocationPicker";
@@ -208,6 +209,23 @@ export function EnquiryForm({
   // Functional, so two autofills in one render (main route + an extra mode) don't overwrite each other.
   const patch = (p: Partial<EnquiryFormState>) => setForm((f) => ({ ...f, ...p }));
   const clearanceOnly = isClearanceJobRef(form.job_ref);
+  // The browser's own "required" check blocks the save; for hidden inputs (chips, equipment) its bubble can't show,
+  // so say which field it is in the footer and scroll to it.
+  const [invalid, setInvalid] = useState<string | null>(null);
+  const reported = useRef(false);
+  function onInvalid(e: React.FormEvent<HTMLFormElement>) {
+    if (reported.current) return; // only the first invalid field of this submit
+    reported.current = true;
+    setTimeout(() => (reported.current = false));
+    const el = e.target as HTMLInputElement;
+    const label =
+      (el.type !== "radio" && el.labels?.[0]?.textContent?.replace("*", "").trim()) ||
+      el.getAttribute("aria-label") ||
+      el.closest("section")?.querySelector("h4, h5")?.textContent?.trim() ||
+      "A required field";
+    setInvalid(`${label}: ${el.validationMessage || "fill this in"}`);
+    (el.closest("label, section") ?? el).scrollIntoView({ behavior: "smooth", block: "center" });
+  }
 
   // New enquiry: the company's home place fills To (import) or From (export).
   const homeCompany = isClient || editing ? undefined : enquiryCompany(companies, orgId, client?.org_id);
@@ -221,7 +239,15 @@ export function EnquiryForm({
 
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col">
+    <form
+      onSubmit={(e) => {
+        setInvalid(null);
+        onSubmit(e);
+      }}
+      onInvalidCapture={onInvalid}
+      onChange={() => invalid && setInvalid(null)}
+      className="flex flex-col"
+    >
       {/* Header (pinned) */}
       <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-border bg-card px-6 py-4">
         <div className="min-w-0">
@@ -521,9 +547,9 @@ export function EnquiryForm({
 
       {/* Footer (pinned): live summary, errors, actions */}
       <div className="sticky bottom-0 z-10 border-t border-border bg-card px-6 py-3">
-        {error && (
+        {(invalid ?? error) && (
           <p role="alert" className="animate-page-in mb-3 rounded-control bg-danger-soft px-3 py-2 text-sm font-medium text-danger-foreground">
-            {error}
+            {invalid ?? error}
           </p>
         )}
         <div className="flex flex-wrap items-center justify-between gap-3">
