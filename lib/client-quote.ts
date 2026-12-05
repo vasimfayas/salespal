@@ -17,6 +17,8 @@ export type ClientQuoteOption = {
 };
 
 export const CLIENT_QUOTE_DEFAULT_DAYS = 14;
+/** Stages a quote can be sent to the client and accepted in: as soon as there are saved options, until confirmed or lost. */
+export const CLIENT_QUOTE_STATUSES = ["inquiry_received", "with_agent", "quoted", "revision_requested"];
 // Web crypto, so this file stays importable from client components (the dialog previews the snapshot).
 export const newClientQuoteToken = () => Buffer.from(crypto.getRandomValues(new Uint8Array(24))).toString("base64url");
 export const clientQuotePath = (token: string) => `/quote/${token}`;
@@ -74,7 +76,7 @@ export function clientQuoteProblem(q: { valid_until: Date; superseded_at: Date |
   if (q.accepted_at) return "You've already accepted an option.";
   if (q.superseded_at) return "This quote has been replaced by a newer one.";
   if (now.getTime() >= q.valid_until.getTime() + 86_400_000) return "This quote has expired. Ask your contact for a new one.";
-  if (!["quoted", "revision_requested"].includes(enquiryStatus)) return "This quote is no longer open.";
+  if (!CLIENT_QUOTE_STATUSES.includes(enquiryStatus)) return "This quote is no longer open.";
   return null;
 }
 

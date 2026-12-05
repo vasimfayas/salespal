@@ -91,3 +91,12 @@ test("client choice comes from the accepted option of the latest accepted quote"
   assert.equal(clientChoiceOf(undefined), null);
   assert.equal(clientChoiceOf({ options, accepted_option_id: 99, accepted_at: new Date() }), null);
 });
+
+test("options can be sent and accepted before one is used as the quote", async () => {
+  const { clientQuoteProblem } = await import("../lib/client-quote");
+  const open = { valid_until: new Date("2026-12-19"), superseded_at: null, accepted_at: null };
+  const day = new Date("2026-12-10T10:00:00Z");
+  assert.equal(clientQuoteProblem(open, "inquiry_received", day), null);
+  assert.equal(clientQuoteProblem(open, "with_agent", day), null);
+  assert.equal(clientQuoteProblem(open, "lost", day), "This quote is no longer open.");
+});

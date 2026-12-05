@@ -170,7 +170,7 @@ function SendQuoteBody({ enquiry, onClose, onSent }: { enquiry: EnquiryListItem;
           <fieldset>
             <legend className="mb-2 text-xs font-medium text-muted-foreground">Options to offer</legend>
             {enquiry.quote_options.length === 0 ? (
-              <p className="rounded-control border border-dashed border-border p-4 text-center text-sm text-muted-foreground">No saved options. Add them from Requote first.</p>
+              <p className="rounded-control border border-dashed border-border p-4 text-center text-sm text-muted-foreground">No saved options yet. Add them from Quote first.</p>
             ) : (
               <ul className="divide-y divide-border rounded-control border border-border">
                 {groups.flatMap((g) =>

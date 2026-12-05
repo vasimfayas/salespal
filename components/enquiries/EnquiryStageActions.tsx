@@ -37,7 +37,7 @@ export function availableActions(status: string): Action[] {
     // Get a rate from an agent by email, or quote it yourself.
     case "inquiry_received":
     case "with_agent":
-      return ["send_agent", "quote", "lose"];
+      return ["send_agent", "quote", "send_quote", "lose"];
     case "quoted":
       return ["requote", "send_quote", "confirm", "lose"];
     // The order was sent back: requote, or confirm again to reopen it as it was.
@@ -93,7 +93,8 @@ export function EnquiryStageActions({
   const blocked = enquiry.approval_required && (enquiry.approval_status === "pending" || enquiry.approval_status === "rejected");
   // A quick enquiry can only be marked lost until its full details are saved.
   const actions = availableActions(enquiry.status).filter(
-    (a) => (!only || only.includes(a)) && !(a === "confirm" && blocked) && !(enquiry.details_pending && a !== "lose"),
+    // "Send to client" needs saved options to offer.
+    (a) => (!only || only.includes(a)) && !(a === "confirm" && blocked) && !(enquiry.details_pending && a !== "lose") && !(a === "send_quote" && !enquiry.quote_options.length),
   );
   if (actions.length === 0) return null;
 
