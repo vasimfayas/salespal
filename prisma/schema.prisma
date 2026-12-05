@@ -697,8 +697,8 @@ model EnquiryQuoteOption {
   id            Int      @id @default(autoincrement())
   enquiry_id    Int
   agent_id      Int?
-  /// Agent's name when saved, kept if the agent is later removed.
-  agent_name    String
+  /// Agent's name when saved, kept if the agent is later removed. Null = no agent yet (assigned later).
+  agent_name    String?
   /// [{ label, cost, selling }] (lib/quote-lines.ts)
   lines         Json
   cost          Decimal  @db.Decimal(12, 2)

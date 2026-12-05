@@ -5,6 +5,7 @@ import { hasRole } from "@/lib/scoping";
 import { enquiryScopeWhere } from "@/lib/enquiries";
 import { parseQuoteLines, quoteTotals } from "@/lib/quote-lines";
 import { agentForOrgWhere } from "@/lib/agents";
+import { readOptionAgentId } from "@/lib/quote-option-agent";
 
 /** Statuses an enquiry can still be (re)quoted from, so agent quotes can be added / changed. */
 const OPEN = ["inquiry_received", "with_agent", "quoted", "revision_requested"];
@@ -24,16 +25,19 @@ export async function quoteOptionAccess(request: NextRequest, enquiryId: number)
 }
 
 /**
- * { agent_id, lines } → what's stored on the option, or an error. The agent must work for the enquiry's company;
- * `currentAgentId` (editing an option) may stay even if it has since been unlinked.
+ * { agent_id?, lines } → what's stored on the option, or an error. No agent = "no agent yet" (assigned later). An agent
+ * must work for the enquiry's company; `currentAgentId` (editing an option) may stay even if it has since been unlinked.
  */
 export async function parseQuoteOption(body: { agent_id?: unknown; lines?: unknown }, orgId: number, currentAgentId?: number | null) {
-  const agentId = Number(body.agent_id);
-  if (!Number.isInteger(agentId)) return { error: "Pick the agent" } as const;
-  const agent = await prisma.agent.findFirst({ where: { id: agentId, ...(agentId === currentAgentId ? {} : agentForOrgWhere(orgId)) }, select: { id: true, name: true } });
-  if (!agent) return { error: "That agent no longer exists or isn't linked to this company" } as const;
+  const agentId = readOptionAgentId(body.agent_id);
+  if (agentId === "invalid") return { error: "Pick the agent" } as const;
+  const agent =
+    agentId === null
+      ? null
+      : await prisma.agent.findFirst({ where: { id: agentId, ...(agentId === currentAgentId ? {} : agentForOrgWhere(orgId)) }, select: { id: true, name: true } });
+  if (agentId !== null && !agent) return { error: "That agent no longer exists or isn't linked to this company" } as const;
   const parsed = parseQuoteLines(body.lines);
   if ("error" in parsed) return { error: parsed.error } as const;
   const { cost, selling } = quoteTotals(parsed.lines);
-  return { data: { agent_id: agent.id, agent_name: agent.name, lines: parsed.lines, cost, selling } } as const;
+  return { data: { agent_id: agent?.id ?? null, agent_name: agent?.name ?? null, lines: parsed.lines, cost, selling } } as const;
 }

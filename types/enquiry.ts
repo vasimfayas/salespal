@@ -376,7 +376,7 @@ export type EnquiryListItem = {
   client_form: { email: string | null; sent_at: string | null; path: string } | null;
   /** "Send to agent" rate requests, newest first: the agent's cost once they reply, and their link (/agent-quote/<token>). */
   /** Agent quote options saved for this enquiry (lib/quote-lines.ts); the chosen one is the current quote. */
-  quote_options: { id: number; agent_id: number | null; agent: string; lines: QuoteLine[]; cost: number; selling: number; updated_at: string }[];
+  quote_options: { id: number; agent_id: number | null; agent: string | null; lines: QuoteLine[]; cost: number; selling: number; updated_at: string }[];
   selected_quote_option_id: number | null;
   agent_requests: { id: number; agent_id: number; agent: string; email: string; sent_at: string; cost: number | null; notes: string | null; replied_at: string | null; path: string }[];
   /** Set once the client submitted the form: who signed, when, and the signature image. */

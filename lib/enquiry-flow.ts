@@ -160,7 +160,7 @@ export async function applyEnquiryAction(
         ({ cost, profit } = quoteTotals(lines));
         quoteLines = lines;
         optionId = option.id;
-        note = `Quote from ${option.agent_name}`;
+        note = `Quote from ${option.agent_name ?? "no agent"}`;
       } else if (body.lines !== undefined) {
         const parsed = parseQuoteLines(body.lines);
         if ("error" in parsed) throw new FlowError(parsed.error, 400);
