@@ -1,5 +1,6 @@
 import { getSalesPalSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { enquiryCompanySelect } from "@/types/company";
 import { getManagerOrgIds } from "@/lib/scoping";
 import { getEnquiriesPage } from "@/lib/enquiries";
 import type { SearchParams } from "@/lib/list-params";
@@ -12,7 +13,7 @@ export default async function ManagerEnquiriesPage({ searchParams }: { searchPar
     getEnquiriesPage({ ...session!.user, id: Number(session!.user.id) }, params),
     // Companies the manager can raise enquiries under.
     getManagerOrgIds(Number(session!.user.id)).then((ids) =>
-      prisma.organization.findMany({ where: { id: { in: ids } }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+      prisma.organization.findMany({ where: { id: { in: ids } }, select: enquiryCompanySelect, orderBy: { name: "asc" } }),
     ),
   ]);
 

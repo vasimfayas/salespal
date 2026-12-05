@@ -10,9 +10,9 @@ import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/Button";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { cn, formatAmount, formatDate, formatDateTime, formatQuantity, titleCase } from "@/lib/utils";
-import { enquiryStatusLabels, equipmentLabel, formatTemp, gaugeLabels, hasContainerTemps, type Gauge, incotermNames, isActiveEnquiry, jobRefNames, type EnquiryEventItem, type EnquiryListItem, type EnquiryStatus, type Incoterm, type JobRef } from "@/types/enquiry";
+import { routePlace, enquiryStatusLabels, equipmentLabel, formatTemp, gaugeLabels, hasContainerTemps, type Gauge, incotermNames, isActiveEnquiry, jobRefNames, type EnquiryEventItem, type EnquiryListItem, type EnquiryStatus, type Incoterm, type JobRef } from "@/types/enquiry";
 import { orderStatusLabel } from "@/types/order";
-import { cargoTotals, fromKg, dimensionUnitLabels, isDimensionUnit, lineCbm, volumetricRuleLabels, DEFAULT_DIMENSION_UNIT } from "@/lib/freight";
+import { cargoTotals, packageCount, packageTypeLabel, fromKg, dimensionUnitLabels, isDimensionUnit, lineCbm, volumetricRuleLabels, DEFAULT_DIMENSION_UNIT } from "@/lib/freight";
 
 import { PremiumBadge } from "@/components/clients/ClientCategory";
 import { ApprovalChip, DetailsPendingChip } from "@/components/enquiries/ApprovalChip";
@@ -100,7 +100,7 @@ export function EnquiryDetailSheet({
                   <p className="mt-1 flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
                     <span className="font-medium uppercase">{e.mode}</span>
                     <span aria-hidden>·</span>
-                    {e.from} <ArrowRight size={13} aria-label="to" /> {e.to}
+                    {routePlace(e.from)} <ArrowRight size={13} aria-label="to" /> {routePlace(e.to)}
                   </p>
                 )}
               </div>
@@ -274,6 +274,9 @@ export function EnquiryDetailSheet({
                       dash
                     )}
                   </Field>
+                  <Field label="Import / export">
+                    {e.direction ? <span className="capitalize">{e.direction}</span> : dash}
+                  </Field>
                   <Field label="Clearance">
                     <span className={e.clearance ? "text-success-foreground" : "text-muted-foreground"}>{e.clearance ? "Yes" : "No"}</span>
                   </Field>
@@ -440,9 +443,9 @@ function History({ events, orderLink }: { events: EnquiryEventItem[]; orderLink?
 /** Packing list and weights. Volumetric weight is recomputed from the stored lines for the mode. */
 function CargoSection({ enquiry: e }: { enquiry: EnquiryListItem }) {
   const unit = isDimensionUnit(e.dimension_unit) ? e.dimension_unit : DEFAULT_DIMENSION_UNIT;
-  const totals = cargoTotals(e.packages, unit, e.mode, e.actual_weight);
+  const totals = cargoTotals(e.packages, unit, e.mode, e.actual_weight, { pieces: e.pieces, cbm: e.cbm, volumetricWeight: e.volumetric_weight });
   const kg = (v: number | null) => (v !== null ? <span className="tabular-nums">{formatQuantity(v)} kg</span> : dash);
-  if (!e.packages.length && e.actual_weight === null && e.chargeable_weight === null && e.cbm === null && e.stackable === null) {
+  if (!e.packages.length && e.actual_weight === null && e.chargeable_weight === null && e.cbm === null && e.stackable === null && e.pieces === null && e.package_type === null) {
     return (
       <Section title="Cargo">
         <p className="text-sm text-muted-foreground">No dimensions or weight given.</p>
@@ -476,7 +479,7 @@ function CargoSection({ enquiry: e }: { enquiry: EnquiryListItem }) {
         </div>
       )}
       <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
-        {e.packages.length > 0 && <Field label="Pieces"><span className="tabular-nums">{formatQuantity(totals.pieces)}</span></Field>}
+        <Field label="Pieces">{packageCount(totals.pieces, e.package_type) ? <span className="tabular-nums">{packageCount(totals.pieces, e.package_type)}</span> : e.package_type ? packageTypeLabel(e.package_type) : dash}</Field>
         <Field label="Volume">{e.cbm !== null ? <span className="tabular-nums">{formatQuantity(e.cbm)} m³</span> : dash}</Field>
         <Field label="Actual weight">
           {kg(e.actual_weight)}
@@ -489,7 +492,10 @@ function CargoSection({ enquiry: e }: { enquiry: EnquiryListItem }) {
         <Field label="Stacking">
           {e.stackable === null ? dash : e.stackable ? "Stackable" : <span className="text-warning-foreground">Non-stackable</span>}
         </Field>
-        <Field label="Volumetric weight">{kg(totals.volumetricWeight)}</Field>
+        <Field label="Volumetric weight">
+          {kg(totals.volumetricWeight)}
+          {e.volumetric_weight !== null && totals.volumetricWeight !== null && <span className="ml-1 text-xs font-normal text-muted-foreground">(entered)</span>}
+        </Field>
         <Field label="Chargeable weight" className="col-span-2">
           <span className="text-base font-semibold">{kg(e.chargeable_weight)}</span>
           {totals.basis && e.chargeable_weight !== null && (

@@ -113,6 +113,11 @@ export type CompanyInput = {
   customs_code?: string;
   import_office_no?: string;
   note?: string;
+  origin_country?: string;
+  /** Default home place per mode; prefills the enquiry route (To on import, From on export). */
+  default_sea_port?: string;
+  default_airport?: string;
+  default_land?: string;
 };
 
 function cleanCompanyInput(data: CompanyInput) {
@@ -126,6 +131,10 @@ function cleanCompanyInput(data: CompanyInput) {
     customs_code: data.customs_code?.trim() || null,
     import_office_no: data.import_office_no?.trim() || null,
     note: data.note?.trim() || null,
+    origin_country: data.origin_country?.trim().slice(0, 100) || null,
+    default_sea_port: data.default_sea_port?.trim().slice(0, 200) || null,
+    default_airport: data.default_airport?.trim().slice(0, 200) || null,
+    default_land: data.default_land?.trim().slice(0, 200) || null,
   };
 }
 

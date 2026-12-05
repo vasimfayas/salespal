@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Loader2, MessageSquareText, X } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { formatDate } from "@/lib/utils";
-import { isActiveEnquiry, type EnquiryListItem } from "@/types/enquiry";
+import { isActiveEnquiry, routePlace, type EnquiryListItem } from "@/types/enquiry";
 
 import { buttonVariants } from "@/components/ui/Button";
 const textareaClass =
@@ -92,7 +92,7 @@ function FollowUpForm({
     <div className="space-y-4">
       <ModalHeader
         title={`Follow-ups · ${enquiry.ref}`}
-        subtitle={`${enquiry.client_name} · ${enquiry.from} → ${enquiry.to} · raised ${formatDate(enquiry.enquiry_date)}`}
+        subtitle={`${enquiry.client_name} · ${routePlace(enquiry.from)} → ${routePlace(enquiry.to)} · raised ${formatDate(enquiry.enquiry_date)}`}
         onClose={onClose}
       />
 

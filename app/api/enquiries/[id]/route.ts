@@ -38,6 +38,8 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
         ? JSON.stringify(readContainers(enquiry.containers)) === JSON.stringify(details.data.containers ?? [])
       : key === "dimension_unit" && !enquiry.packages && !details.data.packages
         ? true // the unit only matters once there are dimensions
+      : key === "pieces" && enquiry.pieces === null && details.data.packages
+        ? true // derived from the lines; older enquiries never stored it
         : comparable(enquiry[key]) === comparable(details.data[key]);
   const changed: string[] = (Object.keys(details.data) as (keyof EnquiryDetails)[]).filter((key) => !same(key));
   if (needsApproval !== enquiry.needs_approval) changed.push("needs_approval");

@@ -13,7 +13,7 @@ export default async function AdminEnquiriesPage({ searchParams }: { searchParam
     <>
       <PageHeader title="Enquiries" subtitle="All enquiries across the company. Raise your own for any company." />
       {/* Owner and super admin: raise enquiries, every stage move, follow-ups and edits. */}
-      <EnquiriesClient data={data} role="admin" canCreate canFollowUp companies={companies.map((c) => ({ id: c.id, name: c.name }))} />
+      <EnquiriesClient data={data} role="admin" canCreate canFollowUp companies={companies} />
     </>
   );
 }

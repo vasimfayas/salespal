@@ -7,7 +7,12 @@ import { LocationPicker } from "@/components/enquiries/LocationPicker";
 import { Button } from "@/components/ui/Button";
 import { Modal, ModalFooter, ModalHeader } from "@/components/ui/Modal";
 import { Select } from "@/components/ui/Select";
+import { Switch } from "@/components/ui/Switch";
+import { clearanceJobRefs, containersLabel, type ContainerCount } from "@/types/enquiry";
+import { ContainerChips } from "@/components/enquiries/EnquiryForm";
 import { clientStatusLabel } from "@/types/client";
+import type { EnquiryCompany } from "@/types/company";
+import { enquiryCompany, useHomeRoute } from "@/hooks/useHomeRoute";
 
 const MODES = [
   { value: "sea", label: "Sea" },
@@ -27,24 +32,34 @@ export function QuickEnquiryDialog({
 }: {
   open: boolean;
   onClose: () => void;
-  companies: { id: number; name: string }[];
+  companies: EnquiryCompany[];
   onCreated: (message: string) => void;
 }) {
-  const [client, setClient] = useState<{ id: number; name: string } | null>(null);
+  const [client, setClient] = useState<{ id: number; name: string; org_id?: number } | null>(null);
   const [orgId, setOrgId] = useState("");
   const [mode, setMode] = useState("sea");
+  const [direction, setDirection] = useState("import");
+  const [clearanceOnly, setClearanceOnly] = useState(false);
+  const [containers, setContainers] = useState<ContainerCount[]>([]);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [ref, setRef] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  useHomeRoute(open && !ref ? enquiryCompany(companies, orgId, client?.org_id) : undefined, mode, direction, { from, to }, (r) => {
+    if (r.from !== undefined) setFrom(r.from);
+    if (r.to !== undefined) setTo(r.to);
+  });
 
   const close = () => {
     onClose();
     setClient(null);
     setOrgId("");
     setMode("sea");
+    setDirection("import");
+    setClearanceOnly(false);
+    setContainers([]);
     setFrom("");
     setTo("");
     setError(null);
@@ -61,7 +76,7 @@ export function QuickEnquiryDialog({
       const res = await fetch("/api/enquiries", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ quick: true, client_id: client.id, org_id: orgId ? Number(orgId) : null, mode, from, to }),
+        body: JSON.stringify({ quick: true, client_id: client.id, org_id: orgId ? Number(orgId) : null, mode, direction, from, to, clearance_only: clearanceOnly, containers: mode === "sea" ? containers : [] }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || `Couldn't save the enquiry (server error ${res.status})`);
@@ -135,8 +150,36 @@ export function QuickEnquiryDialog({
               </option>
             ))}
           </Select>
-          <LocationPicker id="quick-from" label="From" required inline mode={mode} value={from} onChange={setFrom} placeholder="Origin port, airport or city" />
-          <LocationPicker id="quick-to" label="To" required inline mode={mode} value={to} onChange={setTo} placeholder="Destination port, airport or city" />
+          <div role="radiogroup" aria-label="Import or export" className="grid grid-cols-2 gap-1 rounded-control bg-muted p-1">
+            {(["import", "export"] as const).map((d) => (
+              <label
+                key={d}
+                className={`flex cursor-pointer items-center justify-center rounded-lg px-3 py-2 text-sm font-semibold capitalize transition has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/25 ${direction === d ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"}`}
+              >
+                <input type="radio" name="quick-direction" value={d} checked={direction === d} onChange={() => setDirection(d)} className="sr-only" />
+                {d}
+              </label>
+            ))}
+          </div>
+          {mode === "sea" && (
+            <div>
+              <span className="mb-1.5 block text-sm font-medium text-foreground">
+                Containers (optional){containers.length > 0 && <span className="ml-1 font-semibold">· {containersLabel(containers)}</span>}
+              </span>
+              <ContainerChips value={containers} onChange={setContainers} />
+            </div>
+          )}
+          <div className="rounded-control border border-border p-3">
+            <Switch
+              id="quick-clearance-only"
+              label="Clearance only"
+              description={`Sets job ref ${clearanceJobRefs[mode]}`}
+              checked={clearanceOnly}
+              onChange={setClearanceOnly}
+            />
+          </div>
+          <LocationPicker id="quick-from" label="From (optional)" inline mode={mode} value={from} onChange={setFrom} placeholder="Origin port, airport or city" />
+          <LocationPicker id="quick-to" label="To (optional)" inline mode={mode} value={to} onChange={setTo} placeholder="Destination port, airport or city" />
           <ModalFooter>
             <Button type="button" variant="secondary" onClick={close}>
               Cancel

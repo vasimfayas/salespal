@@ -343,7 +343,7 @@ export async function buildEnquiryFormPdf(enquiry: EnquiryListItem | null): Prom
     }
     y -= 6;
   }
-  const totals = e ? cargoTotals(packages, unit, e.mode, e.actual_weight) : null;
+  const totals = e ? cargoTotals(packages, unit, e.mode, e.actual_weight, { pieces: e.pieces, cbm: e.cbm, volumetricWeight: e.volumetric_weight }) : null;
   checks(
     "stackable",
     "Stacking",

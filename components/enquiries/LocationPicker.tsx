@@ -30,6 +30,7 @@ export function LocationPicker({
   placeholder,
   strict,
   inline,
+  country,
 }: {
   id?: string;
   label: string;
@@ -43,6 +44,8 @@ export function LocationPicker({
   strict?: boolean;
   /** Open the suggestions in the page flow instead of floating, so a scrolling dialog doesn't clip them. */
   inline?: boolean;
+  /** Only suggest places in this country. */
+  country?: string;
 }) {
   const autoId = useId();
   const inputId = id ?? autoId;
@@ -64,8 +67,8 @@ export function LocationPicker({
 
   const groups = useMemo(() => {
     const tokens = query.trim().toLowerCase().split(/[\s,]+/).filter(Boolean);
-    const matches = (places ?? []).filter((l) =>
-      tokens.length ? (!strict || l.kind === preferred) && tokens.every((t) => l.search.includes(t)) : l.kind === preferred,
+    const matches = (places ?? []).filter((l) => (!country || l.country === country) && (
+      tokens.length ? (!strict || l.kind === preferred) && tokens.every((t) => l.search.includes(t)) : l.kind === preferred),
     )
       // Preferred kind first, then the list's own order (Gulf first).
       .map((l, i) => ({ l, rank: (l.kind === preferred ? 0 : 1) * 10000 + i }))
@@ -75,13 +78,14 @@ export function LocationPicker({
     const byCountry = new Map<string, typeof matches>();
     for (const m of matches) byCountry.set(m.country, [...(byCountry.get(m.country) ?? []), m]);
     return [...byCountry.entries()].map(([country, items]) => ({ country, code: items[0].countryCode, items }));
-  }, [places, query, preferred, strict]);
+  }, [places, query, preferred, strict, country]);
   // Countries matching what was typed, listed above the places.
   const countryMatches = useMemo(() => {
     const tokens = query.trim().toLowerCase().split(/[\s,]+/).filter(Boolean);
     if (!tokens.length) return [];
+    if (country) return [];
     return countries.filter((c) => tokens.every((t) => c.name.toLowerCase().includes(t) || c.code.toLowerCase() === t)).slice(0, 5);
-  }, [countries, query]);
+  }, [countries, query, country]);
   const flat = useMemo(
     () => [...countryMatches.map((c) => c.name), ...groups.flatMap((g) => g.items.map(locationLabel))],
     [countryMatches, groups],

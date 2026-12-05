@@ -1,6 +1,6 @@
 import { Document, Image, Page, Text, View } from "@react-pdf/renderer";
 import type { CompanyReport } from "@/lib/company-report";
-import { enquiryRef, enquiryStatusLabels, type EnquiryStatus } from "@/types/enquiry";
+import { enquiryRef, enquiryStatusLabels, routePlace, type EnquiryStatus } from "@/types/enquiry";
 import { orderStatusLabel } from "@/types/order";
 import type { TargetState } from "@/types/salesman-target";
 import { Bar, C, compact, date, int, Kpi, money, pct, s, Section, Table, title } from "@/components/reports/pdf-kit";
@@ -195,7 +195,7 @@ export function CompanyReportPdf({ report: r, logo }: { report: CompanyReport; l
               { label: "Date", width: "8%", render: (x) => date(x.created_at) },
               { label: "Client", width: "15%", render: (x) => x.client },
               { label: "Staff", width: "11%", render: (x) => x.by },
-              { label: "Route", width: "16%", render: (x) => `${title(x.mode)} · ${x.from} › ${x.to}` },
+              { label: "Route", width: "16%", render: (x) => `${title(x.mode)} · ${routePlace(x.from)} › ${routePlace(x.to)}` },
               { label: "Status", width: "9%", render: (x) => orderStatusLabel(x.status) },
               { label: "Value", width: "8%", align: "right", render: (x) => money(x.amount) },
               { label: "Prov. profit", width: "8%", align: "right", render: (x) => (x.profit === null ? "—" : money(x.profit)) },
@@ -215,7 +215,7 @@ export function CompanyReportPdf({ report: r, logo }: { report: CompanyReport; l
               { label: "Date", width: "9%", render: (x) => date(x.enquiry_date) },
               { label: "Client", width: "18%", render: (x) => x.client },
               { label: "Staff", width: "13%", render: (x) => x.by },
-              { label: "Route", width: "20%", render: (x) => `${title(x.mode)} · ${x.from} › ${x.to}` },
+              { label: "Route", width: "20%", render: (x) => `${title(x.mode)} · ${routePlace(x.from)} › ${routePlace(x.to)}` },
               { label: "Stage", width: "11%", render: (x) => enquiryStatusLabels[x.status as EnquiryStatus] ?? title(x.status) },
               { label: "Quoted", width: "9%", align: "right", render: (x) => (x.quoted === null ? "—" : money(x.quoted)) },
               { label: "Prov. profit", width: "9%", align: "right", render: (x) => (x.profit === null ? "—" : money(x.profit)) },
@@ -234,7 +234,7 @@ export function CompanyReportPdf({ report: r, logo }: { report: CompanyReport; l
               { label: "Date", width: "9%", render: (x) => date(x.enquiry_date) },
               { label: "Client", width: "18%", render: (x) => x.client },
               { label: "Staff", width: "13%", render: (x) => x.by },
-              { label: "Route", width: "20%", render: (x) => `${title(x.mode)} · ${x.from} › ${x.to}` },
+              { label: "Route", width: "20%", render: (x) => `${title(x.mode)} · ${routePlace(x.from)} › ${routePlace(x.to)}` },
               { label: "Stage", width: "11%", render: (x) => enquiryStatusLabels[x.status as EnquiryStatus] ?? title(x.status) },
               { label: "Quoted", width: "9%", align: "right", render: (x) => (x.quoted === null ? "—" : money(x.quoted)) },
               { label: "Prov. profit", width: "9%", align: "right", render: (x) => (x.profit === null ? "—" : money(x.profit)) },
@@ -254,7 +254,7 @@ export function CompanyReportPdf({ report: r, logo }: { report: CompanyReport; l
               { label: "Lost on", width: "9%", render: (x) => date(x.lost_at) },
               { label: "Client", width: "15%", render: (x) => x.client },
               { label: "Staff", width: "12%", render: (x) => x.by },
-              { label: "Route", width: "16%", render: (x) => `${x.from} › ${x.to}` },
+              { label: "Route", width: "16%", render: (x) => `${routePlace(x.from)} › ${routePlace(x.to)}` },
               { label: "Reason & remark", width: "21%", render: (x) => x.text ?? "—" },
               { label: "Value", width: "9%", align: "right", render: (x) => (x.value === null ? "—" : money(x.value)) },
             ]}

@@ -21,7 +21,7 @@ export async function POST(req: Request, context: { params: Promise<{ token: str
   if (!allowAttempt(`enquiry-form:${clientIp(req.headers)}`, 20, 10 * 60_000)) return NextResponse.json({ error: "Too many requests. Try again later." }, { status: 429 });
   const enquiry = await prisma.enquiry.findUnique({
     where: { client_form_token: token },
-    select: { id: true, status: true, enquiry_date: true, payment_mode: true, credit_days: true, client_form_sent_at: true, created_by_id: true },
+    select: { id: true, status: true, enquiry_date: true, direction: true, payment_mode: true, credit_days: true, client_form_sent_at: true, created_by_id: true },
   });
   if (!enquiry || clientFormExpired(enquiry.client_form_sent_at)) {
     return NextResponse.json({ error: "This link has expired or is no longer valid. Ask your contact for a new one." }, { status: 404 });
@@ -39,6 +39,8 @@ export async function POST(req: Request, context: { params: Promise<{ token: str
     enquiry_date: enquiry.enquiry_date.toISOString().slice(0, 10),
     payment_mode: enquiry.payment_mode,
     credit_days: enquiry.credit_days,
+    // Set by the sales team, not the client.
+    direction: enquiry.direction,
   });
   if ("error" in details) return NextResponse.json({ error: details.error }, { status: 400 });
 

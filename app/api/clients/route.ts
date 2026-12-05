@@ -97,7 +97,7 @@ export async function GET(request: NextRequest) {
   const details = !!url.searchParams.get("details");
   const clients = await prisma.client.findMany({
     where: { AND: [await clientScopeWhere(token), team, search] },
-    select: { id: true, name: true, department: true, ...(details ? { status: true, assignedSalesman: { select: { name: true } } } : {}) },
+    select: { id: true, name: true, department: true, org_id: true, ...(details ? { status: true, assignedSalesman: { select: { name: true } } } : {}) },
     orderBy: { name: "asc" },
     take: limit,
   });

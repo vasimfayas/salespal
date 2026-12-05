@@ -1,12 +1,14 @@
 import { Prisma } from "@prisma/client";
 import { parseDateOnly } from "@/lib/salesman-targets";
-import { cargoTotals, DEFAULT_DIMENSION_UNIT, DEFAULT_WEIGHT_UNIT, isDimensionUnit, isWeightUnit, toKg, type WeightUnit, MAX_PACKAGE_LINES, round3, type CargoPackage, type DimensionUnit } from "@/lib/freight";
-import { enquiryModes, enquiryPaymentModes, gauges, incoterms, jobRefs, needsGauge, MAX_CONTAINERS_PER_TYPE, needsReeferTemp, primaryContainer, readContainers, firstReeferTemp, isReefer, REEFER_TEMP_MAX, REEFER_TEMP_MIN, seaContainerTypes, seaServiceTypes, truckTypes, type ContainerCount, type JobRef } from "@/types/enquiry";
+import { cargoTotals, packageTypes, DEFAULT_DIMENSION_UNIT, DEFAULT_WEIGHT_UNIT, isDimensionUnit, isWeightUnit, toKg, type WeightUnit, MAX_PACKAGE_LINES, round3, type CargoPackage, type DimensionUnit } from "@/lib/freight";
+import { enquiryDirections, enquiryModes, enquiryPaymentModes, gauges, incoterms, jobRefs, needsGauge, MAX_CONTAINERS_PER_TYPE, needsReeferTemp, primaryContainer, readContainers, firstReeferTemp, isReefer, REEFER_TEMP_MAX, REEFER_TEMP_MIN, seaContainerTypes, seaServiceTypes, truckTypes, type ContainerCount, type JobRef } from "@/types/enquiry";
 
 /** The shipment details of an enquiry (everything but client, figures and status). Shared by create and edit. */
 export type EnquiryDetails = {
   enquiry_date: Date;
   mode: string;
+  /** import | export; null when not sent (client form keeps the enquiry's own). */
+  direction: string | null;
   from: string;
   to: string;
   /** Pickup address; null when not given. */
@@ -30,8 +32,13 @@ export type EnquiryDetails = {
   stackable: boolean | null;
   /** Computed: max(actual, volumetric). */
   chargeable_weight: number | null;
-  /** Computed from the packing list. */
+  /** Computed from the packing list, or typed when there is none. */
   cbm: number | null;
+  /** Σ qty of the packing list, or typed when there is none. */
+  pieces: number | null;
+  package_type: string | null;
+  /** Typed override when there are no dimensions; null = worked out from cbm. */
+  volumetric_weight: number | null;
   service_type: string | null;
   /** Sea FCL: how many of each container type; null for other services / modes. */
   containers: ContainerCount[] | null;
@@ -102,6 +109,7 @@ function unNumbers(value: unknown): string | null | undefined {
 
 export function parseEnquiryDetails(body: Record<string, unknown>): { data: EnquiryDetails } | { error: string } {
   const enquiryDate = parseDateOnly(body.enquiry_date);
+  const direction = body.direction === undefined || body.direction === null || body.direction === "" ? null : body.direction;
   const from = String(body.from ?? "").trim();
   const to = String(body.to ?? "").trim();
   const collectionAddress = String(body.collection_address ?? "").trim();
@@ -114,6 +122,11 @@ export function parseEnquiryDetails(body: Record<string, unknown>): { data: Enqu
   const enteredWeight = measurement(body.actual_weight);
   // Stored in kg whatever unit it was typed in, so chargeable weight always compares like with like.
   const actualWeight = enteredWeight == null || !isWeightUnit(weightUnit) ? enteredWeight : round3(toKg(enteredWeight, weightUnit));
+  // No packing list: CBM, pieces and (optionally) volumetric weight are typed in directly.
+  const manualCbm = packages?.length ? null : measurement(body.cbm);
+  const manualVolumetric = packages?.length ? null : measurement(body.volumetric_weight);
+  const manualPieces = packages?.length || body.pieces === undefined || body.pieces === null || body.pieces === "" ? null : Number(body.pieces);
+  const packageType = body.package_type ? String(body.package_type) : null;
   const isDg = Boolean(body.is_dg);
   const unNumber = isDg ? unNumbers(body.un_number) : null;
   // Sea FCL: container counts; the primary one goes in service_type (reefer / open top rules key off it).
@@ -128,6 +141,7 @@ export function parseEnquiryDetails(body: Record<string, unknown>): { data: Enqu
 
   if (!enquiryDate) return { error: "Invalid enquiry date" };
   if (!enquiryModes.includes(body.mode as never)) return { error: "Invalid mode of transport" };
+  if (direction !== null && !enquiryDirections.includes(direction as never)) return { error: "Choose import or export" };
   if (!from || !to) return { error: "From and To are required" };
   if (collectionAddress.length > 500) return { error: "Collection address is too long (500 characters max)" };
   if (!jobRefs.includes(body.job_ref as JobRef)) return { error: "Select a job ref" };
@@ -136,6 +150,10 @@ export function parseEnquiryDetails(body: Record<string, unknown>): { data: Enqu
   if (creditDays !== null && (!Number.isInteger(creditDays) || creditDays <= 0)) return { error: "Credit days must be a whole number above 0" };
   if (packages === undefined) return { error: `Each package line needs length, width and height above 0 and a whole quantity (max ${MAX_PACKAGE_LINES} lines)` };
   if (isDg && !unNumber) return { error: "Enter the UN number for dangerous goods (UN followed by 4 digits, e.g. UN1203)" };
+  if (manualCbm === undefined) return { error: "CBM must be a number of 0 or more" };
+  if (manualVolumetric === undefined) return { error: "Volumetric weight must be a number of 0 or more" };
+  if (manualPieces !== null && (!Number.isInteger(manualPieces) || manualPieces < 1 || manualPieces > 1_000_000)) return { error: "Number of pieces must be a whole number above 0" };
+  if (packageType !== null && !packageTypes.includes(packageType as never)) return { error: "Invalid package type" };
   if (!isDimensionUnit(unit)) return { error: "Invalid dimension unit" };
   if (!isWeightUnit(weightUnit)) return { error: "Invalid weight unit" };
   if (actualWeight === undefined) return { error: "Actual weight must be a number of 0 or more" };
@@ -148,12 +166,13 @@ export function parseEnquiryDetails(body: Record<string, unknown>): { data: Enqu
   if (gauge !== null && !gauges.includes(gauge as never)) return { error: "Select in gauge (IG) or out of gauge (OG) for the open top container" };
   if (truckType !== null && !truckTypes.includes(truckType as never)) return { error: "Select a truck type" };
 
-  const totals = cargoTotals(packages, unit, body.mode as string, actualWeight);
+  const totals = cargoTotals(packages, unit, body.mode as string, actualWeight, { pieces: manualPieces, cbm: manualCbm, volumetricWeight: manualVolumetric });
 
   return {
     data: {
       enquiry_date: enquiryDate,
       mode: body.mode as string,
+      direction: direction as string | null,
       from,
       to,
       collection_address: collectionAddress || null,
@@ -171,6 +190,9 @@ export function parseEnquiryDetails(body: Record<string, unknown>): { data: Enqu
       stackable: body.stackable === true || body.stackable === "true" ? true : body.stackable === false || body.stackable === "false" ? false : null,
       chargeable_weight: totals.chargeableWeight,
       cbm: totals.cbm,
+      pieces: totals.pieces || null,
+      package_type: packageType,
+      volumetric_weight: manualVolumetric,
       service_type: serviceType,
       containers: containerList?.length ? containerList : null,
       reefer_temp: reeferTemp === null ? null : Math.round(reeferTemp * 10) / 10,
@@ -184,6 +206,7 @@ export function parseEnquiryDetails(body: Record<string, unknown>): { data: Enqu
 export const ENQUIRY_FIELD_LABELS: Record<keyof EnquiryDetails, string> = {
   enquiry_date: "date",
   mode: "mode",
+  direction: "import / export",
   from: "from",
   to: "to",
   collection_address: "collection address",
@@ -201,6 +224,9 @@ export const ENQUIRY_FIELD_LABELS: Record<keyof EnquiryDetails, string> = {
   stackable: "stackability",
   chargeable_weight: "chargeable weight",
   cbm: "CBM",
+  pieces: "pieces",
+  package_type: "package type",
+  volumetric_weight: "volumetric weight",
   service_type: "service type",
   containers: "containers",
   reefer_temp: "reefer temperature",

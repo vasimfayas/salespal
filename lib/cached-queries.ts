@@ -100,11 +100,11 @@ export const getCachedClientDetail = unstable_cache(
 export const getCachedAdminOrgs = unstable_cache(
   async () => {
     return prisma.organization.findMany({
-      select: { id: true, name: true, prefix: true },
+      select: { id: true, name: true, prefix: true, default_sea_port: true, default_airport: true, default_land: true },
       orderBy: { name: "asc" },
     });
   },
-  ["admin-orgs-v2"],
+  ["admin-orgs-v3"],
   { revalidate: 300, tags: ["admin-dashboard"] }
 );
 

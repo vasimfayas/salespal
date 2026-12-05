@@ -1,5 +1,5 @@
 import type { QuoteLine } from "@/lib/quote-lines";
-import type { CargoPackage } from "@/lib/freight";
+import { packageCount, type CargoPackage } from "@/lib/freight";
 
 export { orderModes as enquiryModes, orderPaymentModes as enquiryPaymentModes } from "@/types/order";
 
@@ -30,6 +30,16 @@ export const jobRefNames = {
 } as const;
 export type JobRef = keyof typeof jobRefNames;
 export const jobRefs = Object.keys(jobRefNames) as JobRef[];
+
+/** A From / To for display: quick enquiries may be saved without a route. */
+export const routePlace = (place: string | null | undefined) => place || "—";
+
+/** "Clearance only": the clearance job ref for each mode. */
+export const clearanceJobRefs: Record<string, JobRef> = { air: "ACLE", sea: "SCLE", land: "RCLE" };
+export const isClearanceJobRef = (ref: string | null | undefined) => ref === "ACLE" || ref === "SCLE" || ref === "RCLE";
+
+export const enquiryDirections = ["import", "export"] as const;
+export type EnquiryDirection = (typeof enquiryDirections)[number];
 
 /** Sea freight service: an FCL container type, or a non-container service. */
 export const seaContainerTypes = ["20dc", "40dc", "40hc", "20ot", "40ot", "20fr", "40fr", "20rf", "40rf"] as const;
@@ -187,12 +197,15 @@ export function shipmentSpec(e: {
   reefer_temp?: number | null;
   gauge?: string | null;
   stackable?: boolean | null;
+  pieces?: number | null;
+  package_type?: string | null;
 }) {
   const qty = (v: number) => new Intl.NumberFormat("en", { maximumFractionDigits: 3 }).format(v);
   const parts = [
     equipmentLabel(e, true),
     // Per-container reefer temperatures are already in the containers label.
     e.reefer_temp != null && firstReeferTemp(readContainers(e.containers)) === null ? formatTemp(e.reefer_temp) : null,
+    packageCount(e.pieces, e.package_type),
     e.stackable === false ? "Non-stackable" : null,
     e.gauge ? gaugeCodes[e.gauge as Gauge] ?? e.gauge : null,
     e.chargeable_weight !== null ? `${qty(e.chargeable_weight)} kg chg` : null,
@@ -291,6 +304,8 @@ export type EnquiryListItem = {
   client_category: string;
   enquiry_date: string; // YYYY-MM-DD
   mode: string;
+  /** import | export; null on enquiries raised before it was added. */
+  direction: string | null;
   from: string;
   to: string;
   /** Pickup / collection address. */
@@ -322,6 +337,10 @@ export type EnquiryListItem = {
   chargeable_weight: number | null;
   /** m³, from the packing list. */
   cbm: number | null;
+  pieces: number | null;
+  package_type: string | null;
+  /** Typed when there are no dimensions; null = worked out from cbm. */
+  volumetric_weight: number | null;
   /** Sea: container / cargo type. Land: truck type. */
   service_type: string | null;
   /** °C, reefer containers / reefer trucks only. */

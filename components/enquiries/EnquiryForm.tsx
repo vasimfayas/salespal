@@ -22,6 +22,8 @@ import {
   type WeightUnit,
 } from "@/lib/freight";
 import { cn } from "@/lib/utils";
+import type { EnquiryCompany } from "@/types/company";
+import { enquiryCompany, useHomeRoute } from "@/hooks/useHomeRoute";
 import {
   containersLabel,
   enquiryPaymentModes,
@@ -37,6 +39,8 @@ import {
   incoterms,
   needsGauge,
   isReefer,
+  clearanceJobRefs,
+  isClearanceJobRef,
   jobRefNames,
   jobRefs,
   REEFER_TEMP_MAX,
@@ -59,6 +63,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 export const emptyEnquiryForm = () => ({
   enquiry_date: today(),
   mode: "sea",
+  direction: "import",
   from: "",
   to: "",
   collection_address: "",
@@ -75,6 +80,11 @@ export const emptyEnquiryForm = () => ({
   actual_weight: "",
   weight_unit: DEFAULT_WEIGHT_UNIT as WeightUnit,
   stackable: "true" as "" | "true" | "false",
+  /** Typed when there are no dimensions (otherwise worked out from them). */
+  pieces: "",
+  cbm: "",
+  volumetric_weight: "",
+  package_type: "",
   service_type: "",
   /** Sea FCL counts; service_type follows primaryContainer() of these. */
   containers: [] as ContainerCount[],
@@ -93,6 +103,7 @@ export type EnquiryFormState = ReturnType<typeof emptyEnquiryForm>;
 export const enquiryFormFrom = (e: EnquiryListItem): EnquiryFormState => ({
   enquiry_date: e.enquiry_date,
   mode: e.mode,
+  direction: e.direction ?? "import",
   from: e.from,
   to: e.to,
   collection_address: e.collection_address ?? "",
@@ -112,6 +123,11 @@ export const enquiryFormFrom = (e: EnquiryListItem): EnquiryFormState => ({
   actual_weight: e.actual_weight === null ? "" : String(Math.round(fromKg(e.actual_weight, isWeightUnit(e.weight_unit) ? e.weight_unit : "kg") * 100) / 100),
   weight_unit: isWeightUnit(e.weight_unit) ? e.weight_unit : DEFAULT_WEIGHT_UNIT,
   stackable: (e.stackable === null ? "" : String(e.stackable)) as "" | "true" | "false",
+  // Only typed totals come back as input; with dimensions they're recomputed from the lines.
+  pieces: !e.packages.length && e.pieces !== null ? String(e.pieces) : "",
+  cbm: !e.packages.length && e.cbm !== null ? String(e.cbm) : "",
+  volumetric_weight: !e.packages.length && e.volumetric_weight !== null ? String(e.volumetric_weight) : "",
+  package_type: e.package_type ?? "",
   service_type: e.service_type ?? "",
   // Enquiries from before container counts had one container type: that's one container.
   containers: e.containers.length
@@ -216,7 +232,7 @@ function ChoiceChips({
 }
 
 /** FCL container chips with a − qty + stepper each (tap a chip to add one). */
-function ContainerChips({ value, onChange }: { value: ContainerCount[]; onChange: (value: ContainerCount[]) => void }) {
+export function ContainerChips({ value, onChange }: { value: ContainerCount[]; onChange: (value: ContainerCount[]) => void }) {
   const qtyOf = (t: SeaContainerType) => value.find((c) => c.type === t)?.qty ?? 0;
   const setQty = (t: SeaContainerType, qty: number) => {
     const n = Math.max(0, Math.min(MAX_CONTAINERS_PER_TYPE, qty));
@@ -374,10 +390,10 @@ export function EnquiryForm({
   form: EnquiryFormState;
   setForm: (next: EnquiryFormState) => void;
   editing: EnquiryListItem | null;
-  client?: { id: number; name: string } | null;
-  setClient?: (client: { id: number; name: string } | null) => void;
+  client?: { id: number; name: string; org_id?: number } | null;
+  setClient?: (client: { id: number; name: string; org_id?: number } | null) => void;
   /** Companies the user works for; with more than one they pick which the enquiry is raised under. */
-  companies?: { id: number; name: string }[];
+  companies?: EnquiryCompany[];
   /** "" = the client's company. */
   orgId?: string;
   setOrgId?: (orgId: string) => void;
@@ -392,6 +408,11 @@ export function EnquiryForm({
 }) {
   const isClient = variant === "client";
   const patch = (p: Partial<EnquiryFormState>) => setForm({ ...form, ...p });
+  const clearanceOnly = isClearanceJobRef(form.job_ref);
+
+  // New enquiry: the company's home place fills To (import) or From (export).
+  const homeCompany = isClient || editing ? undefined : enquiryCompany(companies, orgId, client?.org_id);
+  useHomeRoute(homeCompany, form.mode, form.direction, form, patch);
   // Only the selected mode's job refs (plus mode-neutral ones like Warehouse Storage).
   const jobRefGroups = jobRefGroupsFor(form.mode);
   const equipment =
@@ -492,7 +513,7 @@ export function EnquiryForm({
                     checked ? "border-primary bg-primary-soft" : "border-border bg-card hover:border-border-strong hover:bg-subtle",
                   )}
                 >
-                  <input type="radio" name="enq-mode" value={m.value} checked={checked} onChange={() => patch({ mode: m.value, job_ref: jobRefGroupsFor(m.value).some((g) => g.codes.includes(form.job_ref as JobRef)) ? form.job_ref : "" })} className="sr-only" />
+                  <input type="radio" name="enq-mode" value={m.value} checked={checked} onChange={() => patch({ mode: m.value, job_ref: clearanceOnly ? clearanceJobRefs[m.value] ?? "" : jobRefGroupsFor(m.value).some((g) => g.codes.includes(form.job_ref as JobRef)) ? form.job_ref : "" })} className="sr-only" />
                   <span
                     className={cn(
                       "flex size-9 shrink-0 items-center justify-center rounded-control",
@@ -509,6 +530,33 @@ export function EnquiryForm({
               );
             })}
           </div>
+          {!isClient && (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div role="radiogroup" aria-label="Import or export" className="grid grid-cols-2 gap-1 rounded-control bg-muted p-1">
+                {(["import", "export"] as const).map((d) => (
+                  <label
+                    key={d}
+                    className={cn(
+                      "flex cursor-pointer items-center justify-center rounded-lg px-3 py-2 text-sm font-semibold capitalize transition has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/25",
+                      form.direction === d ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    <input type="radio" name="enq-direction" value={d} checked={form.direction === d} onChange={() => patch({ direction: d })} className="sr-only" />
+                    {d}
+                  </label>
+                ))}
+              </div>
+              <div className="rounded-control border border-border p-3">
+                <Switch
+                  id="enq-clearance-only"
+                  label="Clearance only"
+                  description={clearanceJobRefs[form.mode] ? `Sets job ref ${clearanceJobRefs[form.mode]}` : "Pick sea, air or road"}
+                  checked={clearanceOnly}
+                  onChange={(on) => patch(on ? { job_ref: clearanceJobRefs[form.mode] ?? "", clearance: true } : { job_ref: "" })}
+                />
+              </div>
+            </div>
+          )}
           <div className="grid gap-4 sm:grid-cols-2">
             <Select id="enq-job-ref" label="Job ref" required value={form.job_ref} onChange={(e) => patch({ job_ref: e.target.value })}>
               <option value="">Select job ref…</option>
@@ -630,7 +678,7 @@ export function EnquiryForm({
         )}
 
         {/* 5 · Cargo */}
-        <Section title="Cargo" hint="Dimensions per piece and the total weight. Chargeable weight is worked out for you.">
+        <Section title="Cargo" hint="Dimensions per piece, or the totals if you don't have them, and the total weight. Chargeable weight is worked out for you.">
           <CargoDimensionsField
             bare
             mode={form.mode}
@@ -644,6 +692,8 @@ export function EnquiryForm({
             onWeightUnitChange={(weight_unit) => patch({ weight_unit })}
             stackable={form.stackable}
             onStackableChange={(stackable) => patch({ stackable })}
+            totalsInput={form}
+            onTotalsInputChange={patch}
           />
         </Section>
 
@@ -710,7 +760,7 @@ export function EnquiryForm({
                   <label
                     key={p}
                     className={cn(
-                      "press cursor-pointer rounded-[calc(var(--radius-control)-2px)] px-4 py-1.5 text-sm font-medium has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/25",
+                      "press cursor-pointer rounded-lg px-4 py-1.5 text-sm font-medium has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/25",
                       checked ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
                     )}
                   >

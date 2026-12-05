@@ -6,7 +6,7 @@ import { applyClientStatus, revalidateClientViews } from "@/lib/client-status-fl
 import { getEnquiriesPage, resolveEnquiryClient, revalidateEnquiryPages } from "@/lib/enquiries";
 import { enquiryDetailsData, parseEnquiryDetails } from "@/lib/enquiry-fields";
 import { parseQuoteLines } from "@/lib/quote-lines";
-import { enquiryModes, enquiryRef } from "@/types/enquiry";
+import { clearanceJobRefs, enquiryModes, enquiryRef, MAX_CONTAINERS_PER_TYPE, primaryContainer, readContainers } from "@/types/enquiry";
 
 export async function GET(request: NextRequest) {
   const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
@@ -92,11 +92,21 @@ export async function POST(request: NextRequest) {
   );
 }
 
-/** Quick enquiry: mode and route only; payment defaults to cash and everything else waits for the full form. */
+/**
+ * Quick enquiry: mode, optional route and optional "clearance only"; payment defaults to cash and everything else
+ * waits for the full form (which requires the route). A skipped From / To is stored as "".
+ */
 function quickDetails(body: Record<string, unknown>) {
   const from = String(body.from ?? "").trim();
   const to = String(body.to ?? "").trim();
   if (!enquiryModes.includes(body.mode as never)) return { error: "Invalid mode of transport" };
-  if (!from || !to) return { error: "From and To are required" };
-  return { quick: { enquiry_date: new Date(new Date().toISOString().slice(0, 10)), mode: body.mode as string, from, to, payment_mode: "cash", details_pending: true } };
+  const clearanceOnly = body.clearance_only === true;
+  const jobRef = clearanceOnly ? clearanceJobRefs[body.mode as string] : undefined;
+  if (clearanceOnly && !jobRef) return { error: "Clearance only needs sea, air or road" };
+  // Sea: optional FCL counts; reefer temperatures etc. are asked for when the details are completed.
+  const containers = body.mode === "sea" ? readContainers(body.containers) : [];
+  if (containers.some((c) => c.qty > MAX_CONTAINERS_PER_TYPE)) return { error: `Container quantities must be whole numbers from 1 to ${MAX_CONTAINERS_PER_TYPE}` };
+  const equipment = containers.length ? { containers, service_type: primaryContainer(containers) } : {};
+  const direction = body.direction === "export" ? "export" : body.direction === "import" ? "import" : null;
+  return { quick: { enquiry_date: new Date(new Date().toISOString().slice(0, 10)), mode: body.mode as string, direction, from, to, ...(jobRef ? { job_ref: jobRef, clearance: true } : {}), ...equipment, payment_mode: "cash", details_pending: true } };
 }

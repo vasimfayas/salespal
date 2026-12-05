@@ -3,7 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { queueEmail } from "@/lib/email-queue";
 import { renderEmail, type EmailTemplate } from "@/lib/email-templates";
 import { publicBaseUrl } from "@/lib/public-url";
-import { dimensionUnitLabels, readPackages, type DimensionUnit } from "@/lib/freight";
+import { dimensionUnitLabels, packageCount, readPackages, type DimensionUnit } from "@/lib/freight";
 import { equipmentLabel, formatTemp, hasContainerTemps, incotermNames, jobRefNames, type Incoterm, type JobRef } from "@/types/enquiry";
 
 /**
@@ -36,6 +36,8 @@ export const agentEnquirySelect = {
   stackable: true,
   chargeable_weight: true,
   cbm: true,
+  pieces: true,
+  package_type: true,
   service_type: true,
   containers: true,
   reefer_temp: true,
@@ -69,6 +71,7 @@ export function agentShipmentRows(e: AgentEnquiry): [string, string][] {
         ? packages.map((p) => `${p.qty} × ${qty(p.length)} × ${qty(p.width)} × ${qty(p.height)} ${dimensionUnitLabels[unit] ?? unit}`).join("; ")
         : null,
     ],
+    ["Pieces", packageCount(e.pieces, e.package_type)],
     ["Gross weight", e.actual_weight !== null ? `${qty(e.actual_weight.toNumber())} kg` : null],
     ["Volume", e.cbm !== null ? `${qty(e.cbm.toNumber())} m³` : null],
     ["Chargeable weight", e.chargeable_weight !== null ? `${qty(e.chargeable_weight.toNumber())} kg` : null],

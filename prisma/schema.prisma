@@ -35,6 +35,13 @@ model Organization {
   note             String?
   /// Company logo (PNG / JPG) under uploads/companies/<id>/logo/; shown in the app and on enquiry PDFs.
   logo_path        String?
+  /// Home country; the default-port pickers only offer places in it.
+  origin_country   String?
+  /// Default home place per mode (location label, as in Enquiry.from / to). New enquiries put it in
+  /// To for import and From for export.
+  default_sea_port String?
+  default_airport  String?
+  default_land     String?
   created_at       DateTime          @default(now())
   managers         ManagerOrg[]
   accountants      AccountantOrg[]
@@ -455,6 +462,8 @@ model Enquiry {
   /// Quick enquiry: saved with only client, mode and route to get a ref; can't move on until the full details are saved.
   details_pending          Boolean               @default(false)
   mode                     String
+  /// import | export. Null on enquiries raised before it was added.
+  direction                String?
   from                     String
   to                       String
   /// Where the cargo is picked up from (pickup / collection address). Optional.
@@ -483,8 +492,14 @@ model Enquiry {
   stackable                Boolean?
   /// Chargeable weight in kg: the higher of actual and volumetric weight (computed on save, lib/freight.ts).
   chargeable_weight        Decimal?              @db.Decimal(12, 3)
-  /// Total volume in cubic metres, computed from the packing list on save.
+  /// Total volume in cubic metres: computed from the packing list, or typed when there are no dimensions.
   cbm                      Decimal?              @db.Decimal(12, 3)
+  /// Number of pieces: Σ qty of the packing list, or typed when there are no dimensions. Null = not given.
+  pieces                   Int?
+  /// box | carton | pallet | crate | drum | bag | bundle | roll | case | loose | other (lib/freight.ts packageTypes).
+  package_type             String?
+  /// Volumetric weight in kg typed in when there are no dimensions; null = worked out from cbm for the mode.
+  volumetric_weight        Decimal?              @db.Decimal(12, 3)
   /// Sea only: 20dc | 40dc | 40hc | 20ot | 40ot | 20fr | 40fr | 20rf | 40rf | lcl | ro_ro | break_bulk (see types/enquiry.ts).
   service_type             String?
   /// Sea reefer (20rf / 40rf) only: set temperature in °C.

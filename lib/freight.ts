@@ -41,6 +41,26 @@ export type CargoPackage = { length: number; width: number; height: number; qty:
 
 export const MAX_PACKAGE_LINES = 50;
 
+/** What the pieces are packed as; shown with the piece count ("3 Pallets"). */
+export const packageTypes = ["box", "carton", "pallet", "crate", "drum", "bag", "bundle", "roll", "case", "loose", "other"] as const;
+export type PackageType = (typeof packageTypes)[number];
+const packageNames: Record<PackageType, [string, string]> = {
+  box: ["Box", "Boxes"], carton: ["Carton", "Cartons"], pallet: ["Pallet", "Pallets"], crate: ["Crate", "Crates"],
+  drum: ["Drum", "Drums"], bag: ["Bag", "Bags"], bundle: ["Bundle", "Bundles"], roll: ["Roll", "Rolls"],
+  case: ["Case", "Cases"], loose: ["Loose", "Loose"], other: ["Other", "Other"],
+};
+export const packageTypeLabel = (t: string) => packageNames[t as PackageType]?.[0] ?? t;
+/** "3 Pallets", "1 Box", "3 pieces" (no type), or null without a count. */
+export function packageCount(pieces: number | null | undefined, type: string | null | undefined) {
+  if (!pieces) return null;
+  const names = type ? packageNames[type as PackageType] : undefined;
+  const noun = names ? (type === "loose" || type === "other" ? `pieces (${names[0].toLowerCase()})` : names[pieces === 1 ? 0 : 1]) : pieces === 1 ? "piece" : "pieces";
+  return `${new Intl.NumberFormat("en").format(pieces)} ${noun}`;
+}
+
+/** Totals typed in when there are no dimensions. volumetricWeight overrides the one worked out from CBM. */
+export type ManualCargo = { pieces?: number | null; cbm?: number | null; volumetricWeight?: number | null };
+
 export type CargoTotals = {
   pieces: number;
   /** m³ */
@@ -65,12 +85,14 @@ export function lineCbm(p: CargoPackage, unit: DimensionUnit) {
   return (p.length * f * p.width * f * p.height * f * p.qty) / 1_000_000;
 }
 
-export function cargoTotals(packages: CargoPackage[], unit: DimensionUnit, mode: string, actualWeight: number | null): CargoTotals {
-  const pieces = packages.reduce((sum, p) => sum + p.qty, 0);
-  const cubicCm = packages.reduce((sum, p) => sum + lineCbm(p, unit) * 1_000_000, 0);
+export function cargoTotals(packages: CargoPackage[], unit: DimensionUnit, mode: string, actualWeight: number | null, manual?: ManualCargo): CargoTotals {
   const divisor = volumetricDivisors[mode];
-  const cbm = packages.length ? round3(cubicCm / 1_000_000) : null;
-  const volumetricWeight = packages.length && divisor ? round3(cubicCm / divisor) : null;
+  const lines = packages.length > 0;
+  // Dimensions win; without them the typed totals are used, and volumetric weight comes from CBM unless typed.
+  const pieces = lines ? packages.reduce((sum, p) => sum + p.qty, 0) : manual?.pieces ?? 0;
+  const cubicCm = lines ? packages.reduce((sum, p) => sum + lineCbm(p, unit) * 1_000_000, 0) : manual?.cbm != null ? manual.cbm * 1_000_000 : null;
+  const cbm = cubicCm === null ? null : round3(cubicCm / 1_000_000);
+  const volumetricWeight = !lines && manual?.volumetricWeight != null ? round3(manual.volumetricWeight) : cubicCm !== null && divisor ? round3(cubicCm / divisor) : null;
   const actual = actualWeight === null ? null : round3(actualWeight);
 
   let chargeableWeight: number | null = null;

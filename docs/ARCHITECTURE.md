@@ -201,6 +201,8 @@ Table name in the database is in brackets. Types are the Prisma types. `?` means
 | prefix | String? unique | 2 to 6 chars A-Z/0-9; enquiry ids like `SPA-ENQ-00012` |
 | export_office_no, customs_code, import_office_no | String? | Registration numbers shown on enquiry PDFs |
 | logo_path | String? | PNG/JPG under `uploads/companies/<id>/logo/` |
+| origin_country | String? | Home country; the default-place pickers only offer places in it |
+| default_sea_port, default_airport, default_land | String? | Home place per mode (location label). A new enquiry puts it in To on import, From on export (`companyHomeFor`, `types/company.ts`; autofill: `hooks/useHomeRoute.ts`, used by `EnquiryForm` and `QuickEnquiryDialog`) |
 | created_at | DateTime | |
 
 **User** [`users`]: `id`, `name`, `role_id` to Role, `email` unique, `password` (bcrypt hash), `phone?`. Many relations (assigned clients, tasks, orders created and so on).
@@ -279,8 +281,9 @@ Indexes: salesman, org, (org, status), (salesman, status), status, category, cre
 | Group | Columns |
 |---|---|
 | Identity | `id`, `client_id`, `org_id` (defaults to client's), `enquiry_date` (Date), `created_by_id`, `created_at`, `updated_at` |
-| Route | `mode`, `from`, `to`, `collection_address?`, `job_ref?` (e.g. SEFL), `incoterm?` (Incoterms 2020) |
-| Terms | `payment_mode`, `credit_days?` (only credit), `clearance` (bool), `notes?` |
+| Route | `mode`, `direction?` (import \| export; null on older enquiries), `from`, `to`, `collection_address?`, `job_ref?` (e.g. SEFL), `incoterm?` (Incoterms 2020) |
+| Terms | `payment_mode`, `credit_days?` (only credit), `clearance` (bool), `notes?`. "Clearance only" in the form is not stored: it sets `job_ref` to ACLE / SCLE / RCLE for the mode (`clearanceJobRefs`) and turns `clearance` on |
+| Cargo totals | `cbm`, `pieces`, `package_type?` (box, carton, pallet…, `packageTypes` in `lib/freight.ts`), `volumetric_weight?`. With dimension lines, CBM and pieces come from them; without, they are typed in and volumetric weight is worked out from CBM for the mode unless typed (`volumetric_weight` holds only a typed value). `cargoTotals(…, manual)` does both. Shown as "3 Pallets" (`packageCount`) |
 | Dangerous goods | `is_dg` (bool), `un_number?` (normalised `UN1203, UN1950`) |
 | Cargo | `packages?` (Json list of `{length,width,height,qty}`), `dimension_unit?` (`cm,m,ft,in`), `actual_weight?` (always kg), `weight_unit?` (`kg,lb`), `stackable?`, `chargeable_weight?` (kg), `cbm?` |
 | Service | `service_type?` (sea: `20dc,40dc,40hc,20ot,40ot,20fr,40fr,20rf,40rf,lcl,ro_ro,break_bulk`), `reefer_temp?` (deg C), `gauge?` (`ig,og`), `truck_type?` (land) |
@@ -291,7 +294,7 @@ Indexes: salesman, org, (org, status), (salesman, status), status, category, cre
 | Client form | `client_form_token?` unique, `client_form_email?`, `client_form_sent_at?`, `client_signed_name?`, `client_signed_at?`, `client_signature_path?` |
 | Follow-up | `next_follow_up_at?` (Date; null means enquiry_date + 30 days) |
 | Priority | `priority` smallint default 0: `0` normal, `1` medium, `2` very important (`enquiryPriorities`, `types/enquiry.ts`). Set by the raiser, their manager or the owner (`POST enquiries/[id]/priority`). Lists sort priority first, then newest; the manager's list groups by raiser (managers first, then each salesman by name) between the two (`enquiryListOrder`, `lib/enquiries.ts`). Added by `prisma/add-enquiry-priority.sql` |
-| Quick enquiry | `details_pending` bool default false. `POST enquiries` with `quick: true` saves only client, company, mode, from and to (payment cash, today's date, status `inquiry_received`) and returns the ref. While true: no stage move except lose (`applyEnquiryAction`), no send-to-agent; the list shows a "Details pending" chip, a banner count (`detailsPending`) and a Complete details button. Saving the full form (`PATCH enquiries/[id]`) sets it false. Counts as an enquiry like any other. Added by `prisma/add-enquiry-details-pending.sql` |
+| Quick enquiry | `details_pending` bool default false. `POST enquiries` with `quick: true` saves only client, company, mode, direction, an optional route (a skipped From / To is stored as "" and shown as "—" via `routePlace`; the full form requires it) and optional `clearance_only` (sets `job_ref` ACLE / SCLE / RCLE and `clearance`) (payment cash, today's date, status `inquiry_received`) and returns the ref. While true: no stage move except lose (`applyEnquiryAction`), no send-to-agent; the list shows a "Details pending" chip, a banner count (`detailsPending`) and a Complete details button. Saving the full form (`PATCH enquiries/[id]`) sets it false. Counts as an enquiry like any other. Added by `prisma/add-enquiry-details-pending.sql` |
 | Approval | `needs_approval` (bool), `approval_status?` (`pending, approved, rejected`) |
 
 **EnquiryEvent** [`enquiry_events`]: stage history: `action`, `from_status?`, `to_status?`, `prev_cost?`, `prev_profit?`, `cost?`, `profit?`, `note?`, `order_id?`, `created_by_id`.

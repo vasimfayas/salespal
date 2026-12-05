@@ -51,6 +51,10 @@ interface Org {
   customs_code: string | null;
   import_office_no: string | null;
   note: string | null;
+  origin_country: string | null;
+  default_sea_port: string | null;
+  default_airport: string | null;
+  default_land: string | null;
   logo_path: string | null;
   /** Client counts by status, and the total, for this company. */
   clientStatusCounts: Record<string, number>;
@@ -494,7 +498,11 @@ export function CompaniesClient({
                               export_office_no: company.export_office_no,
                               customs_code: company.customs_code,
                               import_office_no: company.import_office_no,
-                              note: company.note
+                              note: company.note,
+                              origin_country: company.origin_country,
+                              default_sea_port: company.default_sea_port,
+                              default_airport: company.default_airport,
+                              default_land: company.default_land,
                             }
                           })
                         }

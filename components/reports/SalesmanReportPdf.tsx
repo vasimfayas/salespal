@@ -1,6 +1,6 @@
 import { Document, Page, Text, View } from "@react-pdf/renderer";
 import type { SalesmanMonthlyReport } from "@/lib/salesman-report";
-import { enquiryRef, enquiryStatusLabels, type EnquiryStatus } from "@/types/enquiry";
+import { enquiryRef, enquiryStatusLabels, routePlace, type EnquiryStatus } from "@/types/enquiry";
 import { clientStatusLabel } from "@/types/client";
 import { Bar, C, compact, date, delta, int, Kpi, money, pct, s, Section, STATUS_COLOR, Table, title, Trend } from "@/components/reports/pdf-kit";
 
@@ -155,7 +155,7 @@ export function SalesmanReportPdf({ report: r }: { report: NonNullable<SalesmanM
               empty="No enquiries this month"
               rows={r.routes}
               cols={[
-                { label: "Top routes", width: "58%", strong: true, render: (x) => `${x.from} › ${x.to}` },
+                { label: "Top routes", width: "58%", strong: true, render: (x) => `${routePlace(x.from)} › ${routePlace(x.to)}` },
                 { label: "Enquiries", width: "14%", align: "right", render: (x) => int(x.count) },
                 { label: "Confirmed", width: "14%", align: "right", render: (x) => int(x.confirmed) },
                 { label: "Hit rate", width: "14%", align: "right", render: (x) => pct(x.count ? (x.confirmed / x.count) * 100 : null) },
@@ -210,7 +210,7 @@ export function SalesmanReportPdf({ report: r }: { report: NonNullable<SalesmanM
                 cols={[
                   { label: "Enquiry", width: "13%", strong: true, render: (x) => enquiryRef(x.id, x.prefix) },
                   { label: "Client", width: "21%", render: (x) => x.client },
-                  { label: "Route", width: "20%", render: (x) => `${x.from} › ${x.to}` },
+                  { label: "Route", width: "20%", render: (x) => `${routePlace(x.from)} › ${routePlace(x.to)}` },
                   { label: "Reason", width: "22%", render: (x) => x.reason ?? "—" },
                   { label: "Lost on", width: "12%", render: (x) => date(x.lostAt) },
                   { label: "Value", width: "12%", align: "right", render: (x) => (x.value === null ? "—" : money(x.value)) },

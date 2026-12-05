@@ -2,6 +2,18 @@
 
 Newest first. Types: Added, Changed, Fixed. Tag each release `vX.Y.Z` (fix = patch, feature = minor, breaking = major).
 
+## 1.15.0 - 2026-12-05
+
+### Added
+- Enquiries: Import / Export choice (default Import) on new enquiries, quick enquiries and the details view.
+- Companies: origin country and a default sea port, airport and land point. On a new enquiry the company's default for the mode fills To on import and From on export, without overwriting a place someone typed.
+- Enquiries: "Clearance only" switch sets the mode's clearance job ref (ACLE / SCLE / RCLE) and turns clearance on, in the full and quick enquiry.
+- Cargo: package type (Box, Carton, Pallet…) shown with the piece count ("3 Pallets"). Without dimensions, pieces, CBM and volumetric weight can be typed; volumetric weight is worked out from CBM unless typed.
+- Quick enquiry: container chips for sea.
+
+### Changed
+- Quick enquiry: From and To are optional (shown as "—" until the details are completed).
+
 ## 1.14.1 - 2026-12-05
 
 ### Fixed

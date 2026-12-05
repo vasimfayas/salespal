@@ -5,7 +5,7 @@ import { Check, Loader2, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 import { buttonVariants } from "@/components/ui/Button";
-type Option = { id: number; name: string };
+type Option = { id: number; name: string; org_id?: number };
 
 /**
  * Type-to-search client selector backed by GET /api/clients?q= (scoped, max 20 results),

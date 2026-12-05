@@ -61,3 +61,10 @@ export const COMPANY_LOGO_ACCEPT = ".png,.jpg,.jpeg";
 export function companyLogoUrl(org: { id: number; logo_path: string | null }) {
   return org.logo_path ? `/api/companies/${org.id}/logo?v=${encodeURIComponent(org.logo_path.split(/[\\/]/).pop()!)}` : null;
 }
+
+/** A company the user can raise enquiries under, with its home place per mode (prefills the enquiry route). */
+export type EnquiryCompany = { id: number; name: string; default_sea_port?: string | null; default_airport?: string | null; default_land?: string | null };
+export const enquiryCompanySelect = { id: true, name: true, default_sea_port: true, default_airport: true, default_land: true } as const;
+/** The company's default place for a transport mode, or "". */
+export const companyHomeFor = (c: EnquiryCompany | undefined, mode: string) =>
+  (mode === "sea" ? c?.default_sea_port : mode === "air" ? c?.default_airport : mode === "land" ? c?.default_land : null) ?? "";

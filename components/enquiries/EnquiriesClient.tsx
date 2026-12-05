@@ -26,6 +26,7 @@ import { Toast } from "@/components/ui/Toast";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { cn, formatAmount, formatDate } from "@/lib/utils";
 import { clientStatusLabel } from "@/types/client";
+import type { EnquiryCompany } from "@/types/company";
 import {
   jobRefNames,
   type JobRef,
@@ -35,6 +36,7 @@ import {
   isActiveEnquiry,
   type EnquiryListItem,
   shipmentSpec,
+  routePlace,
 } from "@/types/enquiry";
 
 import { PremiumBadge } from "@/components/clients/ClientCategory";
@@ -66,7 +68,7 @@ export function EnquiriesClient({
 }: {
   data: EnquiryPage;
   /** Companies the user can raise enquiries under (salesmen / managers). */
-  companies?: { id: number; name: string }[];
+  companies?: EnquiryCompany[];
   /** Decides where order links go (see lib/record-links.ts). */
   role: AppRole;
   canCreate: boolean;
@@ -87,7 +89,7 @@ export function EnquiriesClient({
   // Set while the form edits an existing enquiry instead of creating one.
   const [editing, setEditing] = useState<EnquiryListItem | null>(null);
   const [form, setForm] = useState(emptyEnquiryForm);
-  const [client, setClient] = useState<{ id: number; name: string } | null>(null);
+  const [client, setClient] = useState<{ id: number; name: string; org_id?: number } | null>(null);
   // Company the new enquiry is raised under; "" = the client's company.
   const [orgId, setOrgId] = useState("");
   const [sendOpen, setSendOpen] = useState(() => canCreate && get("send") === "1");
@@ -396,10 +398,10 @@ export function EnquiriesClient({
                               {e.mode}
                               {e.is_dg && <DgBadge unNumber={e.un_number} />}
                             </span>
-                            <span className="block truncate text-foreground" title={e.from}>{e.from}</span>
+                            <span className="block truncate text-foreground" title={e.from}>{routePlace(e.from)}</span>
                             <span className="flex min-w-0 items-center gap-1 text-foreground" title={e.to}>
                               <ArrowRight size={12} className="shrink-0 text-muted-foreground" aria-label="to" />
-                              <span className="truncate">{e.to}</span>
+                              <span className="truncate">{routePlace(e.to)}</span>
                             </span>
                             {shipmentSpec(e) && <span className="block truncate text-xs tabular-nums text-muted-foreground">{shipmentSpec(e)}</span>}
                           </>
@@ -500,9 +502,9 @@ export function EnquiriesClient({
                       <span className="text-[11px] font-semibold uppercase">{e.mode}</span>
                       {e.is_dg && <DgBadge unNumber={e.un_number} />}
                       <span aria-hidden>·</span>
-                      <span className="truncate">{e.from}</span>
+                      <span className="truncate">{routePlace(e.from)}</span>
                       <ArrowRight size={12} className="shrink-0" aria-label="to" />
-                      <span className="truncate">{e.to}</span>
+                      <span className="truncate">{routePlace(e.to)}</span>
                     </p>
                   )}
                   {shipmentSpec(e) && <p className="mt-0.5 break-words text-xs tabular-nums text-muted-foreground">{shipmentSpec(e)}</p>}

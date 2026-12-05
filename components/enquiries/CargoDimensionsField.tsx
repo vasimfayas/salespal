@@ -10,6 +10,9 @@ import {
   fromKg,
   lineCbm,
   MAX_PACKAGE_LINES,
+  packageCount,
+  packageTypeLabel,
+  packageTypes,
   toKg,
   weightUnits,
   type WeightUnit,
@@ -22,6 +25,12 @@ import {
 export type PackageLineInput = { length: string; width: string; height: string; qty: string };
 
 export const emptyPackageLine = (): PackageLineInput => ({ length: "", width: "", height: "", qty: "1" });
+
+/** Totals typed when the dimensions aren't known, and what the pieces are packed as. */
+export type CargoTotalsInput = { pieces: string; cbm: string; volumetric_weight: string; package_type: string };
+
+/** "" → null, otherwise the number (invalid input becomes NaN and is refused on save). */
+const typed = (v: string) => (v.trim() === "" ? null : Number(v));
 
 const isBlank = (l: PackageLineInput) => !l.length && !l.width && !l.height;
 
@@ -63,6 +72,8 @@ export function CargoDimensionsField({
   stackable,
   onStackableChange,
   bare = false,
+  totalsInput,
+  onTotalsInputChange,
 }: {
   mode: string;
   unit: DimensionUnit;
@@ -79,12 +90,19 @@ export function CargoDimensionsField({
   onStackableChange: (value: "true" | "false") => void;
   /** No box of its own (when a form section already groups it). */
   bare?: boolean;
+  /** Typed totals (used only when there are no dimension lines) and the package type, as typed. */
+  totalsInput: CargoTotalsInput;
+  onTotalsInputChange: (patch: Partial<CargoTotalsInput>) => void;
 }) {
   // Typed weight converted to kg: all weight comparisons (chargeable weight) are done in kg.
   const actual = actualWeight === "" || !(Number(actualWeight) >= 0) ? null : toKg(Number(actualWeight), weightUnit);
   const otherUnit: WeightUnit = weightUnit === "kg" ? "lb" : "kg";
   const converted = actual === null ? null : Math.round(fromKg(actual, otherUnit) * 10) / 10;
-  const totals = cargoTotals(validLines(lines), unit, mode, actual);
+  const hasLines = validLines(lines).length > 0;
+  const manual = { pieces: typed(totalsInput.pieces), cbm: typed(totalsInput.cbm), volumetricWeight: typed(totalsInput.volumetric_weight) };
+  const totals = cargoTotals(validLines(lines), unit, mode, actual, manual);
+  // What volumetric weight would be from the typed CBM alone (shown as the placeholder of the override).
+  const fromCbm = hasLines ? null : cargoTotals([], unit, mode, null, { cbm: manual.cbm }).volumetricWeight;
   const update = (i: number, patch: Partial<PackageLineInput>) => onLinesChange(lines.map((l, j) => (j === i ? { ...l, ...patch } : l)));
   const remove = (i: number) => onLinesChange(lines.length === 1 ? [emptyPackageLine()] : lines.filter((_, j) => j !== i));
 
@@ -178,6 +196,58 @@ export function CargoDimensionsField({
         )}
       </div>
 
+      <div className="grid gap-3 sm:grid-cols-4">
+        <div>
+          <label htmlFor="enq-package-type" className="mb-1 block text-sm font-medium text-foreground/85">
+            Package type
+          </label>
+          <select id="enq-package-type" value={totalsInput.package_type} onChange={(e) => onTotalsInputChange({ package_type: e.target.value })} className={cn(cellClass, "h-10 px-3")}>
+            <option value="">Not specified</option>
+            {packageTypes.map((t) => (
+              <option key={t} value={t}>
+                {packageTypeLabel(t)}
+              </option>
+            ))}
+          </select>
+        </div>
+        {hasLines ? (
+          <p className="self-end pb-2.5 text-xs text-muted-foreground sm:col-span-3">Pieces, CBM and volumetric weight come from the dimensions above.</p>
+        ) : (
+          <>
+            <div>
+              <label htmlFor="enq-pieces" className="mb-1 block text-sm font-medium text-foreground/85">
+                No. of pieces
+              </label>
+              <input id="enq-pieces" type="number" min="1" step="1" inputMode="numeric" value={totalsInput.pieces} onChange={(e) => onTotalsInputChange({ pieces: e.target.value })} placeholder="e.g. 3" className={cn(cellClass, "h-10 px-3")} />
+            </div>
+            <div>
+              <label htmlFor="enq-cbm" className="mb-1 block text-sm font-medium text-foreground/85">
+                CBM (m³)
+              </label>
+              <input id="enq-cbm" type="number" min="0" step="0.001" inputMode="decimal" value={totalsInput.cbm} onChange={(e) => onTotalsInputChange({ cbm: e.target.value })} placeholder="If no dimensions" className={cn(cellClass, "h-10 px-3")} />
+            </div>
+            <div>
+              <label htmlFor="enq-volumetric" className="mb-1 block text-sm font-medium text-foreground/85">
+                Volumetric wt (kg)
+              </label>
+              <input
+                id="enq-volumetric"
+                type="number"
+                min="0"
+                step="0.001"
+                inputMode="decimal"
+                value={totalsInput.volumetric_weight}
+                onChange={(e) => onTotalsInputChange({ volumetric_weight: e.target.value })}
+                placeholder={fromCbm !== null ? `${formatQuantity(fromCbm)} from CBM` : "From CBM, or type"}
+                aria-describedby="enq-volumetric-hint"
+                className={cn(cellClass, "h-10 px-3")}
+              />
+              <p id="enq-volumetric-hint" className="mt-1 text-[11px] text-muted-foreground">Leave blank to work it out from CBM.</p>
+            </div>
+          </>
+        )}
+      </div>
+
       <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
       <div>
         <label htmlFor="enq-actual-weight" className="mb-1 block text-sm font-medium text-foreground/85">
@@ -226,7 +296,7 @@ export function CargoDimensionsField({
 
       <div className="rounded-md bg-subtle p-3" aria-live="polite">
         <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-4">
-          <Summary label="Pieces" value={totals.pieces ? formatQuantity(totals.pieces) : "—"} />
+          <Summary label="Pieces" value={packageCount(totals.pieces, totalsInput.package_type) ?? "—"} />
           <Summary label="Volume" value={totals.cbm !== null ? `${formatQuantity(totals.cbm)} m³` : "—"} />
           <Summary
             label="Volumetric wt"
@@ -248,7 +318,7 @@ export function CargoDimensionsField({
             )}
           </span>
         </div>
-        {volumetricRuleLabels[mode] && <p className="mt-1.5 text-[11px] text-muted-foreground">{volumetricRuleLabels[mode]}</p>}
+        {volumetricRuleLabels[mode] && (hasLines || manual.volumetricWeight === null) && <p className="mt-1.5 text-[11px] text-muted-foreground">{volumetricRuleLabels[mode]}</p>}
       </div>
     </div>
   );

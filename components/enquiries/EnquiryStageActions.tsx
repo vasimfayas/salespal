@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { LostReasonDialog } from "@/components/shared/LostReasonDialog";
 import { formatAmount } from "@/lib/utils";
-import type { EnquiryListItem } from "@/types/enquiry";
+import { routePlace, type EnquiryListItem } from "@/types/enquiry";
 import { AgentQuotes } from "@/components/enquiries/AgentQuotes";
 
 export type Action = "send_agent" | "quote" | "requote" | "confirm" | "lose";
@@ -155,7 +155,7 @@ export function EnquiryStageActions({
       <LostReasonDialog
         open={open === "lose"}
         title={`Mark ${enquiry.ref} as lost`}
-        description={`${enquiry.client_name} · ${enquiry.from} → ${enquiry.to}`}
+        description={`${enquiry.client_name} · ${routePlace(enquiry.from)} → ${routePlace(enquiry.to)}`}
         confirmLabel="Mark lost"
         onClose={() => setOpen(null)}
         onConfirm={async (reason, remark) => {
@@ -190,7 +190,7 @@ function FiguresDialog({
           title={mode === "quote" ? `Quote ${enquiry.ref}` : `Requote ${enquiry.ref}`}
           description={
             mode === "quote"
-              ? `${enquiry.client_name} · ${enquiry.from} → ${enquiry.to}`
+              ? `${enquiry.client_name} · ${routePlace(enquiry.from)} → ${routePlace(enquiry.to)}`
               : `Current quote: cost ${formatAmount(enquiry.provisional_cost ?? 0)} · profit ${formatAmount(enquiry.provisional_profit ?? 0)}. The old figures are kept in the history.`
           }
         >
@@ -221,7 +221,7 @@ function ConfirmDialog({ enquiry, open, onClose, onSaved }: { enquiry: EnquiryLi
             {error && <p role="alert" className="rounded-control bg-danger-soft px-3 py-2 text-sm text-danger-foreground">{error}</p>}
             <dl className="grid grid-cols-2 gap-3 rounded-control border border-border p-3 text-sm">
               <div><dt className="text-xs text-muted-foreground">Client</dt><dd className="font-medium text-foreground">{enquiry.client_name}</dd></div>
-              <div><dt className="text-xs text-muted-foreground">Route</dt><dd className="font-medium text-foreground">{enquiry.from} → {enquiry.to}</dd></div>
+              <div><dt className="text-xs text-muted-foreground">Route</dt><dd className="font-medium text-foreground">{routePlace(enquiry.from)} → {routePlace(enquiry.to)}</dd></div>
               <div><dt className="text-xs text-muted-foreground">Cost / profit</dt><dd className="font-medium tabular-nums text-foreground">{formatAmount(enquiry.provisional_cost ?? 0)} / {formatAmount(enquiry.provisional_profit ?? 0)}</dd></div>
               <div><dt className="text-xs text-muted-foreground">Order amount</dt><dd className="font-semibold tabular-nums text-foreground">{formatAmount(total)}</dd></div>
             </dl>

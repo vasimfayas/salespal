@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { createCompanyAction, updateCompanyAction } from "@/lib/actions/company-actions";
+import { LocationPicker } from "@/components/enquiries/LocationPicker";
+import { useLocations } from "@/hooks/useLocations";
 
 import { buttonVariants } from "@/components/ui/Button";
 export type CompanyFormValues = {
@@ -18,6 +20,10 @@ export type CompanyFormValues = {
   customs_code?: string | null;
   import_office_no?: string | null;
   note?: string | null;
+  origin_country?: string | null;
+  default_sea_port?: string | null;
+  default_airport?: string | null;
+  default_land?: string | null;
 };
 
 const fieldClass =
@@ -65,6 +71,12 @@ function CompanyForm({
   const [customsCode, setCustomsCode] = useState(company?.customs_code ?? "");
   const [importOfficeNo, setImportOfficeNo] = useState(company?.import_office_no ?? "");
   const [note, setNote] = useState(company?.note ?? "");
+  const [originCountry, setOriginCountry] = useState(company?.origin_country ?? "");
+  const [seaPort, setSeaPort] = useState(company?.default_sea_port ?? "");
+  const [airport, setAirport] = useState(company?.default_airport ?? "");
+  const [landPoint, setLandPoint] = useState(company?.default_land ?? "");
+  const places = useLocations();
+  const countries = [...new Set((places ?? []).map((l) => l.country))].sort();
   const [error, setError] = useState("");
   const isEdit = Boolean(company?.id);
 
@@ -77,7 +89,7 @@ function CompanyForm({
     setError("");
 
     startTransition(async () => {
-      const values = { name, address, phone, email, prefix, export_office_no: exportOfficeNo, customs_code: customsCode, import_office_no: importOfficeNo, note };
+      const values = { name, address, phone, email, prefix, export_office_no: exportOfficeNo, customs_code: customsCode, import_office_no: importOfficeNo, note, origin_country: originCountry, default_sea_port: seaPort, default_airport: airport, default_land: landPoint };
       const res = isEdit ? await updateCompanyAction(company!.id!, values) : await createCompanyAction(values);
       if (!res.success) {
         setError(res.error ?? "Something went wrong.");
@@ -188,6 +200,31 @@ function CompanyForm({
               />
             </div>
           </div>
+
+          <fieldset className="space-y-3 rounded-xl border border-border p-3">
+            <legend className="px-1 text-xs font-semibold text-foreground">Home port defaults (Optional)</legend>
+            <p className="text-[11px] text-muted-foreground">New enquiries fill To with these on import and From on export.</p>
+            <div>
+              <label htmlFor="company-origin-country" className={labelClass}>
+                Origin Country
+              </label>
+              <select id="company-origin-country" value={originCountry} onChange={(e) => setOriginCountry(e.target.value)} className={fieldClass}>
+                <option value="">Any country</option>
+                {/* Keep a saved country that's no longer in the locations list. */}
+                {originCountry && !countries.includes(originCountry) && <option value={originCountry}>{originCountry}</option>}
+                {countries.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <LocationPicker id="company-default-sea" label="Sea port" mode="sea" strict inline country={originCountry || undefined} value={seaPort} onChange={setSeaPort} placeholder="e.g. Hamad Port" />
+              <LocationPicker id="company-default-air" label="Airport" mode="air" strict inline country={originCountry || undefined} value={airport} onChange={setAirport} placeholder="e.g. HIA" />
+              <LocationPicker id="company-default-land" label="Land point" mode="land" strict inline country={originCountry || undefined} value={landPoint} onChange={setLandPoint} placeholder="Road border / city" />
+            </div>
+          </fieldset>
 
           <div>
             <label htmlFor="company-address" className={labelClass}>
