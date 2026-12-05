@@ -403,6 +403,7 @@ const EVENT_TEXT: Record<string, string> = {
   requoted: "Requoted",
   mode_switched: "Mode switched",
   quote_sent_to_client: "Quote sent to client",
+  client_accepted: "Client chose an option",
   confirmed: "Confirmed · order created",
   lost: "Marked lost",
   revision_requested: "Order sent back for revision",

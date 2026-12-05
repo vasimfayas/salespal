@@ -68,3 +68,18 @@ export function parseClientQuoteRequest(body: Record<string, unknown>, today: st
 /** One line per option for the email's {{options}}. */
 export const clientQuoteSummary = (options: ClientQuoteOption[], currency: string) =>
   options.map((o) => `Option ${o.number} · ${MODE_NAME[o.mode] ?? o.mode}, ${o.from} → ${o.to}: ${money(currency, o.total)}`).join("\n");
+
+/** Why a client quote link can't be accepted, or null. Valid through the whole `valid_until` day (UTC). */
+export function clientQuoteProblem(q: { valid_until: Date; superseded_at: Date | null; accepted_at: Date | null }, enquiryStatus: string, now: Date): string | null {
+  if (q.accepted_at) return "You've already accepted an option.";
+  if (q.superseded_at) return "This quote has been replaced by a newer one.";
+  if (now.getTime() >= q.valid_until.getTime() + 86_400_000) return "This quote has expired. Ask your contact for a new one.";
+  if (!["quoted", "revision_requested"].includes(enquiryStatus)) return "This quote is no longer open.";
+  return null;
+}
+
+/** A stored snapshot back as options (anything malformed is dropped). */
+export function readClientQuoteOptions(value: unknown): ClientQuoteOption[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((o): o is ClientQuoteOption => !!o && typeof o === "object" && Number.isInteger(o.option_id) && Array.isArray(o.lines));
+}

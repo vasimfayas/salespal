@@ -71,3 +71,15 @@ test("options summary for the email lists each option's mode, route and total", 
   assert.ok(Array.isArray(snap));
   assert.equal(clientQuoteSummary(snap, "QAR"), "Option 1 · Sea, Qingdao → Hamad Port: QAR 700.00");
 });
+
+test("client quote link: replaced, expired (after the valid day), accepted or closed are refused", async () => {
+  const { clientQuoteProblem } = await import("../lib/client-quote");
+  const open = { valid_until: new Date("2026-12-19"), superseded_at: null, accepted_at: null };
+  const lastDay = new Date("2026-12-19T22:00:00Z");
+  assert.equal(clientQuoteProblem(open, "quoted", lastDay), null);
+  assert.equal(clientQuoteProblem(open, "revision_requested", lastDay), null);
+  assert.equal(clientQuoteProblem(open, "quoted", new Date("2026-12-20T00:00:01Z")), "This quote has expired. Ask your contact for a new one.");
+  assert.equal(clientQuoteProblem({ ...open, superseded_at: new Date() }, "quoted", lastDay), "This quote has been replaced by a newer one.");
+  assert.equal(clientQuoteProblem({ ...open, accepted_at: new Date() }, "quoted", lastDay), "You've already accepted an option.");
+  assert.equal(clientQuoteProblem(open, "confirmed", lastDay), "This quote is no longer open.");
+});
