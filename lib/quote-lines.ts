@@ -5,6 +5,8 @@
  * so orders, approvals and reports keep using those. Client-safe (no server imports).
  */
 
+import { currencyTypes, DEFAULT_CURRENCY } from "@/types/shipping-rate";
+
 export type QuoteLine = { label: string; cost: number; selling: number };
 /** As typed in the form. */
 export type QuoteLineInput = { label: string; cost: string; selling: string };
@@ -50,3 +52,20 @@ export function readQuoteLines(value: unknown): QuoteLine[] {
     .filter((l) => typeof l?.label === "string" && Number.isFinite(Number(l.cost)) && Number.isFinite(Number(l.selling)))
     .map((l) => ({ label: String(l.label), cost: Number(l.cost), selling: Number(l.selling) }));
 }
+
+/**
+ * An option's currency and its rate to QAR (QAR per 1 unit; QAR itself is 1). Its lines are typed in that currency;
+ * using the option converts them to QAR, so the enquiry, orders and reports stay in QAR.
+ */
+export function parseFx(currency: unknown, rate: unknown): { currency: string; fx_rate: number } | { error: string } {
+  const code = currency === undefined || currency === null || currency === "" ? DEFAULT_CURRENCY : String(currency);
+  if (!(currencyTypes as readonly string[]).includes(code)) return { error: "Pick a currency" };
+  if (code === DEFAULT_CURRENCY) return { currency: code, fx_rate: 1 };
+  const n = Number(rate);
+  if (rate === "" || rate == null || !Number.isFinite(n) || n <= 0 || n > 100000) return { error: `Enter the ${code} to ${DEFAULT_CURRENCY} rate` };
+  return { currency: code, fx_rate: Math.round(n * 1e6) / 1e6 };
+}
+
+/** Lines in an option's currency → QAR at its rate. */
+export const linesInBase = (lines: QuoteLine[], rate: number): QuoteLine[] =>
+  rate === 1 ? lines : lines.map((l) => ({ label: l.label, cost: cents(l.cost * rate), selling: cents(l.selling * rate) }));

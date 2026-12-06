@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseQuoteLines, quoteTotals } from "../lib/quote-lines";
+import { linesInBase, parseFx, parseQuoteLines, quoteTotals } from "../lib/quote-lines";
 
 test("profit is selling minus cost across lines", () => {
   const r = parseQuoteLines([
@@ -18,4 +18,14 @@ test("rejects incomplete lines", () => {
   assert.ok("error" in parseQuoteLines([{ label: "", cost: 1, selling: 2 }]));
   assert.ok("error" in parseQuoteLines([{ label: "Transport", cost: "", selling: 2 }]));
   assert.ok("error" in parseQuoteLines([{ label: "Transport", cost: -1, selling: 2 }]));
+});
+
+test("option currency: QAR is always rate 1; another currency needs a rate", () => {
+  assert.deepEqual(parseFx(undefined, undefined), { currency: "QAR", fx_rate: 1 });
+  assert.deepEqual(parseFx("QAR", "9"), { currency: "QAR", fx_rate: 1 });
+  assert.deepEqual(parseFx("USD", "3.64"), { currency: "USD", fx_rate: 3.64 });
+  assert.ok("error" in parseFx("USD", ""));
+  assert.ok("error" in parseFx("USD", "0"));
+  assert.ok("error" in parseFx("XYZ", "1"));
+  assert.deepEqual(linesInBase([{ label: "Freight", cost: 500, selling: 600 }], 3.64), [{ label: "Freight", cost: 1820, selling: 2184 }]);
 });

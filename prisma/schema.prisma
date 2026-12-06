@@ -730,10 +730,14 @@ model EnquiryQuoteOption {
   agent_name    String?
   /// The mode this option prices (sea | air | land). Null = the enquiry's main mode (options saved before modes).
   mode          String?
-  /// [{ label, cost, selling }] (lib/quote-lines.ts)
+  /// [{ label, cost, selling }] (lib/quote-lines.ts), in `currency`
   lines         Json
+  /// Totals of the lines, in `currency`.
   cost          Decimal  @db.Decimal(12, 2)
   selling       Decimal  @db.Decimal(12, 2)
+  /// Currency the lines are typed in; using the option converts them to QAR at fx_rate (QAR per 1 unit).
+  currency      String   @default("QAR")
+  fx_rate       Decimal  @default(1) @db.Decimal(14, 6)
   created_by_id Int
   created_at    DateTime @default(now())
   updated_at    DateTime @updatedAt

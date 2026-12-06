@@ -11,7 +11,7 @@ import { REVISION_TASK_CATEGORY } from "@/types/task";
 import type { OrderStatus } from "@/types/order";
 
 import { num } from "@/lib/decimal";
-import { parseQuoteLines, quoteTotals, readQuoteLines } from "@/lib/quote-lines";
+import { linesInBase, parseQuoteLines, quoteTotals, readQuoteLines } from "@/lib/quote-lines";
 import { optionTitle } from "@/lib/quote-option-groups";
 import { modeOptionData, optionModeAfterSwap, readModeOption, swapModes } from "@/lib/enquiry-modes";
 import { cargoTotals, isDimensionUnit, readPackages, DEFAULT_DIMENSION_UNIT } from "@/lib/freight";
@@ -194,12 +194,14 @@ export async function applyEnquiryAction(
       if (body.option_id !== undefined) {
         const option = await tx.enquiryQuoteOption.findFirst({ where: { id: Number(body.option_id), enquiry_id: enquiry.id } });
         if (!option) throw new FlowError("That agent quote no longer exists", 404);
-        const lines = readQuoteLines(option.lines);
+        // The enquiry is always in QAR: an option in another currency is converted at its rate.
+        const rate = option.fx_rate.toNumber();
+        const lines = linesInBase(readQuoteLines(option.lines), rate);
         if (!lines.length) throw new FlowError("That agent quote has no lines", 400);
         ({ cost, profit } = quoteTotals(lines));
         quoteLines = lines;
         optionId = option.id;
-        note = `Quote from ${optionTitle({ agent: option.agent_name })}`;
+        note = `Quote from ${optionTitle({ agent: option.agent_name })}${option.currency === "QAR" ? "" : ` (${option.currency} at ${rate})`}`;
         if (option.mode && option.mode !== enquiry.mode) Object.assign(route, await switchMode(tx, enquiry, option.mode, actor.id));
       } else if (body.lines !== undefined) {
         const parsed = parseQuoteLines(body.lines);

@@ -155,6 +155,8 @@ function toListItem(e: EnquiryWithList): EnquiryListItem {
       lines: readQuoteLines(o.lines),
       cost: o.cost.toNumber(),
       selling: o.selling.toNumber(),
+      currency: o.currency,
+      fx_rate: o.fx_rate.toNumber(),
       updated_at: o.updated_at.toISOString(),
     })),
     client_signature:

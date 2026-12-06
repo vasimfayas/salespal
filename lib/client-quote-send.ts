@@ -15,7 +15,7 @@ export async function prepareClientQuote(token: ScopedToken, enquiryId: number, 
   const enquiry = await findEnquiryItem(token, enquiryId);
   if (!enquiry) return { error: "Enquiry not found", status: 404 } as const;
   if (!CLIENT_QUOTE_STATUSES.includes(enquiry.status)) return { error: "This enquiry is confirmed or closed", status: 409 } as const;
-  const options = buildClientQuoteSnapshot(enquiry, parsed.data.option_ids);
+  const options = buildClientQuoteSnapshot(enquiry, parsed.data.option_ids, parsed.data.currency);
   if ("error" in options) return { error: options.error, status: 400 } as const;
   const extra = await prisma.enquiry.findUniqueOrThrow({
     where: { id: enquiry.id },

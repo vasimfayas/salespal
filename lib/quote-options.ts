@@ -3,7 +3,7 @@ import { getToken } from "next-auth/jwt";
 import { prisma } from "@/lib/prisma";
 import { hasRole } from "@/lib/scoping";
 import { enquiryScopeWhere } from "@/lib/enquiries";
-import { parseQuoteLines, quoteTotals } from "@/lib/quote-lines";
+import { parseFx, parseQuoteLines, quoteTotals } from "@/lib/quote-lines";
 import { agentForOrgWhere } from "@/lib/agents";
 import { readOptionAgentId, readOptionMode } from "@/lib/quote-option-agent";
 
@@ -31,7 +31,7 @@ export async function quoteOptionAccess(request: NextRequest, enquiryId: number)
  * { agent_id?, lines } → what's stored on the option, or an error. No agent = "no agent yet" (assigned later). An agent
  * must work for the enquiry's company; `currentAgentId` (editing an option) may stay even if it has since been unlinked.
  */
-export async function parseQuoteOption(body: { agent_id?: unknown; mode?: unknown; lines?: unknown }, orgId: number, currentAgentId: number | null | undefined, modes: string[]) {
+export async function parseQuoteOption(body: { agent_id?: unknown; mode?: unknown; lines?: unknown; currency?: unknown; fx_rate?: unknown }, orgId: number, currentAgentId: number | null | undefined, modes: string[]) {
   const agentId = readOptionAgentId(body.agent_id);
   if (agentId === "invalid") return { error: "Pick the agent" } as const;
   const mode = readOptionMode(body.mode, modes);
@@ -43,6 +43,8 @@ export async function parseQuoteOption(body: { agent_id?: unknown; mode?: unknow
   if (agentId !== null && !agent) return { error: "That agent no longer exists or isn't linked to this company" } as const;
   const parsed = parseQuoteLines(body.lines);
   if ("error" in parsed) return { error: parsed.error } as const;
+  const fx = parseFx(body.currency, body.fx_rate);
+  if ("error" in fx) return { error: fx.error } as const;
   const { cost, selling } = quoteTotals(parsed.lines);
-  return { data: { agent_id: agent?.id ?? null, agent_name: agent?.name ?? null, mode, lines: parsed.lines, cost, selling } } as const;
+  return { data: { agent_id: agent?.id ?? null, agent_name: agent?.name ?? null, mode, lines: parsed.lines, cost, selling, ...fx } } as const;
 }

@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/Button";
 import { DialogBody, DialogFooter } from "@/components/ui/dialog";
 import { controlBase, controlHeight, labelClass } from "@/components/ui/field-styles";
 import { QuoteLinesField, quoteLinesPayload } from "@/components/enquiries/QuoteLinesField";
-import { emptyQuoteLine, filledQuoteLines, quoteTotals, type QuoteLine, type QuoteLineInput } from "@/lib/quote-lines";
+import { emptyQuoteLine, filledQuoteLines, linesInBase, quoteTotals, type QuoteLine, type QuoteLineInput } from "@/lib/quote-lines";
+import { currencyTypes, DEFAULT_CURRENCY } from "@/types/shipping-rate";
 import { cn, formatAmount, titleCase } from "@/lib/utils";
 import { agentMatchesRoute } from "@/lib/agents";
 import { useLocations } from "@/hooks/useLocations";
@@ -16,7 +17,7 @@ import { groupOptions, optionTitle } from "@/lib/quote-option-groups";
 import type { EnquiryListItem } from "@/types/enquiry";
 
 type Option = EnquiryListItem["quote_options"][number];
-type Draft = { id: number | null; agentId: string; mode: string; lines: QuoteLineInput[] };
+type Draft = { id: number | null; agentId: string; mode: string; lines: QuoteLineInput[]; currency: string; rate: string };
 type AgentOption = { id: number; name: string; country: string | null; modes: string[]; is_top: boolean };
 
 const sameLines = (a: QuoteLine[], b: QuoteLine[]) =>
@@ -53,10 +54,15 @@ export function AgentQuotes({
   // Top agents first, then by name (the API's order).
   const [agents, setAgents] = useState<AgentOption[] | null>(null);
   const places = useLocations();
-  const [draft, setDraft] = useState<Draft | null>(() => (enquiry.quote_options.length ? null : { id: null, agentId: "", mode: enquiry.mode, lines: [emptyQuoteLine()] }));
+  const [draft, setDraft] = useState<Draft | null>(() => (enquiry.quote_options.length ? null : { id: null, agentId: "", mode: enquiry.mode, lines: [emptyQuoteLine()], currency: DEFAULT_CURRENCY, rate: "" }));
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pdfOpen, setPdfOpen] = useState(false);
+  // A new option starts in the currency and rate of the last one saved (agents usually quote in the same one).
+  const lastFx = () => {
+    const last = options[options.length - 1];
+    return last ? { currency: last.currency, rate: last.currency === DEFAULT_CURRENCY ? "" : String(last.fx_rate) } : { currency: DEFAULT_CURRENCY, rate: "" };
+  };
   // The client quotation (PDF / email) is for sales roles; operations only price.
   const canSendQuote = useSession().data?.user.role_id !== 5;
 
@@ -94,7 +100,8 @@ export function AgentQuotes({
     setBusy("save");
     setError(null);
     try {
-      const body = { agent_id: draft.agentId ? Number(draft.agentId) : null, mode: draft.mode, lines: quoteLinesPayload(draft.lines) };
+      const foreign = draft.currency !== DEFAULT_CURRENCY;
+      const body = { agent_id: draft.agentId ? Number(draft.agentId) : null, mode: draft.mode, lines: quoteLinesPayload(draft.lines), currency: draft.currency, fx_rate: foreign ? Number(draft.rate) : 1 };
       const base = `/api/enquiries/${enquiry.id}/quote-options`;
       const res = draft.id ? await send(`${base}/${draft.id}`, "PATCH", body) : await send(base, "POST", body);
       const lines = body.lines;
@@ -107,6 +114,8 @@ export function AgentQuotes({
         lines,
         cost,
         selling,
+        currency: body.currency,
+        fx_rate: body.fx_rate,
         updated_at: new Date().toISOString(),
       };
       setOptions((os) => (draft.id ? os.map((o) => (o.id === draft.id ? saved : o)) : [...os, saved]));
@@ -164,7 +173,8 @@ export function AgentQuotes({
 
   // Top agents first (the API's order), then other agents by name, then options without an agent.
   const groups = groupOptions(options, (agents ?? []).map((a) => a.id));
-  const inUse = (o: Option) => enquiry.selected_quote_option_id === o.id && sameLines(o.lines, enquiry.quote_lines);
+  // The enquiry holds the option's lines converted to QAR.
+  const inUse = (o: Option) => enquiry.selected_quote_option_id === o.id && sameLines(linesInBase(o.lines, o.fx_rate), enquiry.quote_lines);
   const draftTotals = draft ? filledQuoteLines(draft.lines).length > 0 : false;
 
   if (draft) {
@@ -202,7 +212,40 @@ export function AgentQuotes({
               </select>
             </label>
           )}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block">
+              <span className={labelClass}>Currency</span>
+              <select value={draft.currency} onChange={(e) => setDraft({ ...draft, currency: e.target.value })} className={cn(controlBase, controlHeight, "cursor-pointer")}>
+                {currencyTypes.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {draft.currency !== DEFAULT_CURRENCY && (
+              <label className="block">
+                <span className={labelClass}>
+                  Rate: 1 {draft.currency} = ? {DEFAULT_CURRENCY}
+                </span>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  required
+                  min="0.000001"
+                  step="any"
+                  value={draft.rate}
+                  onChange={(e) => setDraft({ ...draft, rate: e.target.value })}
+                  placeholder="e.g. 3.64"
+                  className={cn(controlBase, controlHeight, "tabular-nums")}
+                />
+              </label>
+            )}
+          </div>
           <QuoteLinesField lines={draft.lines} onChange={(lines) => setDraft({ ...draft, lines })} required />
+          {draft.currency !== DEFAULT_CURRENCY && Number(draft.rate) > 0 && (
+            <InBase lines={filledQuoteLines(draft.lines).map((l) => ({ label: l.label, cost: Number(l.cost) || 0, selling: Number(l.selling) || 0 }))} rate={Number(draft.rate)} />
+          )}
         </DialogBody>
         <DialogFooter>
           <Button type="button" variant="secondary" onClick={() => (options.length ? setDraft(null) : onClose())} disabled={busy === "save"}>
@@ -225,7 +268,7 @@ export function AgentQuotes({
           <div key={g.agentId ?? "none"} className="space-y-2">
             <div className="flex items-center justify-between gap-2 border-b border-border pb-1">
               <h3 className="text-sm font-semibold text-foreground">{g.agent ?? "No agent yet"}</h3>
-              <Button type="button" variant="ghost" size="sm" onClick={() => setDraft({ id: null, agentId: g.agentId ? String(g.agentId) : "", mode: replyMode(g.agentId ? String(g.agentId) : ""), lines: [emptyQuoteLine()] })}>
+              <Button type="button" variant="ghost" size="sm" onClick={() => setDraft({ id: null, agentId: g.agentId ? String(g.agentId) : "", mode: replyMode(g.agentId ? String(g.agentId) : ""), lines: [emptyQuoteLine()], ...lastFx() })}>
                 <Plus /> Add option
               </Button>
             </div>
@@ -255,7 +298,7 @@ export function AgentQuotes({
                     size="icon-sm"
                     aria-label={`Edit ${optionTitle(o)}`}
                     title="Edit"
-                    onClick={() => setDraft({ id: o.id, agentId: o.agent_id ? String(o.agent_id) : "", mode: o.mode ?? enquiry.mode, lines: o.lines.map((l) => ({ label: l.label, cost: String(l.cost), selling: String(l.selling) })) })}
+                    onClick={() => setDraft({ id: o.id, agentId: o.agent_id ? String(o.agent_id) : "", mode: o.mode ?? enquiry.mode, lines: o.lines.map((l) => ({ label: l.label, cost: String(l.cost), selling: String(l.selling) })), currency: o.currency, rate: o.currency === DEFAULT_CURRENCY ? "" : String(o.fx_rate) })}
                   >
                     <Pencil />
                   </Button>
@@ -278,8 +321,8 @@ export function AgentQuotes({
                 <thead className="text-xs text-muted-foreground">
                   <tr>
                     <th scope="col" className="pb-1 text-left font-medium">Charge</th>
-                    <th scope="col" className="pb-1 text-right font-medium">Cost</th>
-                    <th scope="col" className="pb-1 text-right font-medium">Selling</th>
+                    <th scope="col" className="pb-1 text-right font-medium">Cost ({o.currency})</th>
+                    <th scope="col" className="pb-1 text-right font-medium">Selling ({o.currency})</th>
                   </tr>
                 </thead>
                 <tbody className="tabular-nums">
@@ -299,6 +342,7 @@ export function AgentQuotes({
                     {formatAmount(o.selling - o.cost)}
                   </span>
                 </span>
+                {o.currency !== DEFAULT_CURRENCY && <InBase lines={o.lines} rate={o.fx_rate} className="w-full" />}
                 {!used && (
                   <Button type="button" size="sm" loading={busy === `use-${o.id}`} disabled={busy !== null} onClick={() => use(o)}>
                     Use this option
@@ -311,10 +355,10 @@ export function AgentQuotes({
           </div>
         ))}
         <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="secondary" size="sm" onClick={() => setDraft({ id: null, agentId: "", mode: enquiry.mode, lines: [emptyQuoteLine()] })}>
+          <Button type="button" variant="secondary" size="sm" onClick={() => setDraft({ id: null, agentId: "", mode: enquiry.mode, lines: [emptyQuoteLine()], ...lastFx() })}>
             <Plus /> Add agent
           </Button>
-          <Button type="button" variant="ghost" size="sm" onClick={() => setDraft({ id: null, agentId: "", mode: enquiry.mode, lines: [emptyQuoteLine()] })}>
+          <Button type="button" variant="ghost" size="sm" onClick={() => setDraft({ id: null, agentId: "", mode: enquiry.mode, lines: [emptyQuoteLine()], ...lastFx() })}>
             <Plus /> Add option without agent
           </Button>
         </div>
@@ -332,5 +376,16 @@ export function AgentQuotes({
       {/* Options saved in this dialog aren't in the enquiry prop until the list refreshes. */}
       <SendQuoteDialog enquiry={{ ...enquiry, quote_options: options }} open={pdfOpen} onClose={() => setPdfOpen(false)} onSent={onChanged} />
     </>
+  );
+}
+
+/** QAR equivalent of lines typed in another currency (what the enquiry gets when the option is used). */
+function InBase({ lines, rate, className }: { lines: QuoteLine[]; rate: number; className?: string }) {
+  const t = quoteTotals(linesInBase(lines, rate));
+  return (
+    <p className={cn("rounded-control bg-muted px-3 py-2 text-xs tabular-nums text-muted-foreground", className)}>
+      In {DEFAULT_CURRENCY} at {rate}: cost {formatAmount(t.cost)} · selling <span className="font-semibold text-foreground">{formatAmount(t.selling)}</span> · profit{" "}
+      <span className={cn("font-semibold", t.profit < 0 ? "text-danger-foreground" : "text-success-foreground")}>{formatAmount(t.profit)}</span>
+    </p>
   );
 }

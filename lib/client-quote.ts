@@ -1,8 +1,8 @@
 import { groupOptions } from "@/lib/quote-option-groups";
 import { withMode } from "@/lib/mode-view";
-import { readQuoteLines } from "@/lib/quote-lines";
+import { linesInBase, readQuoteLines } from "@/lib/quote-lines";
 import { equipmentLabel, routePlace, type EnquiryListItem } from "@/types/enquiry";
-import { currencyTypes } from "@/types/shipping-rate";
+import { currencyTypes, DEFAULT_CURRENCY } from "@/types/shipping-rate";
 
 /** One option as the client sees it: never cost, profit or the agent. */
 export type ClientQuoteOption = {
@@ -29,13 +29,19 @@ type SnapshotEnquiry = Pick<EnquiryListItem, "mode" | "from" | "to" | "service_t
  * The chosen options frozen for the client, numbered 1, 2… in the order the dialog lists them (by agent, then no agent),
  * each with its own mode's route and equipment. Only label + selling per line is copied, so cost can't leak.
  */
-export function buildClientQuoteSnapshot(enquiry: SnapshotEnquiry, optionIds: number[]): ClientQuoteOption[] | { error: string } {
+/**
+ * `currency` is the quotation's: an option in it is shown as typed; in QAR, any option is converted at its rate. There's
+ * no rate between two foreign currencies, so mixing those is refused.
+ */
+export function buildClientQuoteSnapshot(enquiry: SnapshotEnquiry, optionIds: number[], currency: string): ClientQuoteOption[] | { error: string } {
   if (!optionIds.length) return { error: "Pick at least one option" };
   if (optionIds.some((id) => !enquiry.quote_options.some((o) => o.id === id))) return { error: "An option no longer exists" };
   const ordered = groupOptions(enquiry.quote_options, []).flatMap((g) => g.options).filter((o) => optionIds.includes(o.id));
+  const foreign = ordered.findIndex((o) => o.currency !== currency && currency !== DEFAULT_CURRENCY);
+  if (foreign >= 0) return { error: `Option ${foreign + 1} is in ${ordered[foreign].currency}: send it in ${ordered[foreign].currency} or ${DEFAULT_CURRENCY}` };
   return ordered.map((o, i) => {
     const shown = withMode(enquiry, enquiry.extra_modes.find((m) => m.mode === o.mode && m.mode !== enquiry.mode));
-    const lines = readQuoteLines(o.lines).map((l) => ({ label: l.label, selling: l.selling }));
+    const lines = linesInBase(readQuoteLines(o.lines), o.currency === currency ? 1 : o.fx_rate).map((l) => ({ label: l.label, selling: l.selling }));
     return {
       option_id: o.id,
       number: i + 1,
