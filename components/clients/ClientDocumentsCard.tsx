@@ -11,6 +11,7 @@ import { cn, formatDate } from "@/lib/utils";
 import { COMPANY_DOCUMENT_ACCEPT, COMPANY_DOCUMENT_MAX_BYTES, documentExpiryState, formatFileSize } from "@/types/company";
 import { CLIENT_DOC_TYPES, KYC_DOC_TYPES, isKycDocType, kycStatus, type ClientDocType, type ClientDocumentItem, type KycDocType } from "@/types/client";
 import { isOwnerRole } from "@/lib/roles";
+import { parseCrText, pdfText, type CrDetails } from "@/lib/cr-extract";
 
 const MAX_FILES = 10;
 const fileUrl = (clientId: number, docId: number, download = false) => `/api/clients/${clientId}/documents/${docId}${download ? "?download=1" : ""}`;
@@ -202,6 +203,23 @@ function DocumentDialog({ state, clientId, onClose, onSaved }: { state: DialogSt
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  // CR: details read from the PDF's text in the browser, to check before saving.
+  const [cr, setCr] = useState<{ file: File; details: CrDetails | null } | "reading" | null>(null);
+  const autoExpiry = useRef<string | null>(null);
+
+  async function readCr(type: ClientDocType | "", list: File[]) {
+    const pdf = type === "cr" ? list.find((f) => f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf")) : undefined;
+    if (!pdf) return setCr(null);
+    setCr("reading");
+    const text = await pdfText(pdf);
+    const details = text ? parseCrText(text) : null;
+    setCr({ file: pdf, details });
+    // Fill the expiry unless the user typed one.
+    if (details?.expiry_date) {
+      setExpiry((cur) => (!cur || cur === autoExpiry.current ? details.expiry_date! : cur));
+      autoExpiry.current = details.expiry_date;
+    }
+  }
 
   function addFiles(list: FileList | null) {
     if (!list) return;
@@ -212,7 +230,9 @@ function DocumentDialog({ state, clientId, onClose, onSaved }: { state: DialogSt
       return;
     }
     setError(null);
-    setFiles((prev) => (editing ? picked.slice(0, 1) : [...prev, ...picked].slice(0, MAX_FILES)));
+    const next = editing ? picked.slice(0, 1) : [...files, ...picked].slice(0, MAX_FILES);
+    setFiles(next);
+    readCr(docType, next);
     if (inputRef.current) inputRef.current.value = "";
   }
 
@@ -260,6 +280,7 @@ function DocumentDialog({ state, clientId, onClose, onSaved }: { state: DialogSt
                     // Name a typed document after its type unless something was already typed.
                     if (next && (!description || Object.values(CLIENT_DOC_TYPES).includes(description as never))) setDescription(CLIENT_DOC_TYPES[next]);
                     setDocType(next);
+                    readCr(next, files);
                   }}
                   className={inputClass}
                 >
@@ -279,6 +300,7 @@ function DocumentDialog({ state, clientId, onClose, onSaved }: { state: DialogSt
                 <span className="mb-1 block">Expiry date {!isKycDocType(docType) && <span className="font-normal text-muted-foreground">(optional)</span>}</span>
                 <input type="date" required={isKycDocType(docType)} value={expiry} onChange={(e) => setExpiry(e.target.value)} className={inputClass} />
               </label>
+              {cr && <CrReadNote cr={cr} />}
 
               <div>
                 <span className="mb-1 block text-sm font-medium text-foreground">
@@ -307,7 +329,7 @@ function DocumentDialog({ state, clientId, onClose, onSaved }: { state: DialogSt
                         <FileText size={14} className="shrink-0 text-muted-foreground" aria-hidden />
                         <span className="min-w-0 flex-1 truncate text-foreground">{f.name}</span>
                         <span className="shrink-0 text-xs text-muted-foreground">{formatFileSize(f.size)}</span>
-                        <button type="button" onClick={() => setFiles((prev) => prev.filter((_, j) => j !== i))} aria-label={`Remove ${f.name}`} className={buttonVariants({ variant: "ghost", size: "icon-sm" })}>
+                        <button type="button" onClick={() => { const next = files.filter((_, j) => j !== i); setFiles(next); readCr(docType, next); }} aria-label={`Remove ${f.name}`} className={buttonVariants({ variant: "ghost", size: "icon-sm" })}>
                           <X size={14} />
                         </button>
                       </li>
@@ -326,5 +348,27 @@ function DocumentDialog({ state, clientId, onClose, onSaved }: { state: DialogSt
         </DialogContent>
       )}
     </Dialog>
+  );
+}
+
+function CrReadNote({ cr }: { cr: { file: File; details: CrDetails | null } | "reading" }) {
+  if (cr === "reading") return <p className="text-xs text-muted-foreground">Reading the CR…</p>;
+  const d = cr.details;
+  const found = d && (d.cr_no || d.trade_name || d.expiry_date);
+  if (!found) {
+    return <p className="rounded-control bg-warning-soft px-3 py-2 text-xs text-warning-foreground">Couldn&apos;t read details from {cr.file.name} (it may be a scan). Enter the expiry date yourself.</p>;
+  }
+  return (
+    <div aria-live="polite" className="rounded-control border border-info/30 bg-info-soft px-3 py-2 text-xs text-info-foreground">
+      <p className="font-medium">Read from {cr.file.name}. Check before saving:</p>
+      <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
+        <dt>CR no.</dt>
+        <dd className="font-mono">{d.cr_no ?? "Not found"}</dd>
+        <dt>Trade name</dt>
+        <dd>{d.trade_name ?? "Not found"}</dd>
+        <dt>Expiry</dt>
+        <dd>{d.expiry_date ? `${formatDate(d.expiry_date)} (filled in above)` : "Not found, enter it above"}</dd>
+      </dl>
+    </div>
   );
 }

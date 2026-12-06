@@ -252,7 +252,7 @@ Indexes: salesman, org, (org, status), (salesman, status), status, category, cre
 
 **ClientContact** [`client_contacts`]: `client_id`, `name`, `designation?`, `phone?`, `email?`, `created_by_id`.
 
-**ClientDocument** [`client_documents`]: `client_id`, `description`, `doc_type?` (`cr`, `computer_card`, `signatory_id` are KYC and need an expiry; `credit_agreement` is a tagged document outside KYC, expiry optional), `expiry_date?`, file columns as for company documents, `uploaded_by_id`.
+**ClientDocument** [`client_documents`]: `client_id`, `description`, `doc_type?` (`cr`, `computer_card`, `signatory_id` are KYC and need an expiry; `credit_agreement` is a tagged document outside KYC, expiry optional), `expiry_date?`, file columns as for company documents, `uploaded_by_id`. Uploading a CR PDF reads its text in the browser (unpdf, `lib/cr-extract.ts`) to fill in the expiry and show the CR no. and trade name for checking; scans give nothing and the expiry is typed by hand.
 
 **ImportBatch** [`import_batches`]: one bulk client CSV import (`file_name`, `org_id/org_name`, `total_rows`, `failed_rows`, `status` `importing|completed|reversed|partially_reversed`, `created_by_*`, reversal fields). `clients.import_batch_id` points at it; reversing deletes the batch's clients that have no enquiries, orders, approvals or departments (`reverseImportBatch`).
 
