@@ -362,12 +362,12 @@ export function AgentQuotes({
               </table>
               <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2 text-sm">
                 <span className="tabular-nums text-muted-foreground">
-                  Cost {formatAmount(o.cost)} {o.currency} · Selling <span className="font-semibold text-foreground">{formatAmount(o.selling)} {o.currency}</span> · Profit{" "}
+                  Profit{" "}
                   <span className={cn("font-semibold", o.selling - o.cost < 0 ? "text-danger-foreground" : "text-success-foreground")}>
                     {formatAmount(o.selling - o.cost)} {o.currency}
                   </span>
+                  {o.currency !== DEFAULT_CURRENCY && ` (${formatAmount(quoteTotals(linesInBase(o.lines, o.fx_rate)).profit)} ${DEFAULT_CURRENCY} at ${o.fx_rate})`}
                 </span>
-                {o.currency !== DEFAULT_CURRENCY && <InBase lines={o.lines} rate={o.fx_rate} className="w-full" />}
                 {!used && (
                   <Button type="button" size="sm" loading={busy === `use-${o.id}`} disabled={busy !== null} onClick={() => use(o)}>
                     Use this option
