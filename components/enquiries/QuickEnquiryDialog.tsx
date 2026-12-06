@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCircle2, Copy, Loader2, Zap } from "lucide-react";
+import { CheckCircle2, Copy, Loader2, Plus, Trash2, Zap } from "lucide-react";
 import { ClientPicker } from "@/components/clients/ClientPicker";
 import { LocationPicker } from "@/components/enquiries/LocationPicker";
 import { Button } from "@/components/ui/Button";
@@ -19,9 +19,30 @@ const MODES = [
   { value: "air", label: "Air" },
   { value: "land", label: "Road" },
 ];
+const modeLabel = (mode: string) => MODES.find((m) => m.value === mode)?.label ?? mode;
+const MAX_EXTRA_MODES = 2;
+type QuickExtra = { mode: string; from: string; to: string };
+
+/** "Also quote" in a quick enquiry: another mode with its own optional route (home place filled in). */
+function QuickExtraRoute({ value, company, direction, onChange, onRemove }: { value: QuickExtra; company: EnquiryCompany | undefined; direction: string; onChange: (patch: Partial<QuickExtra>) => void; onRemove: () => void }) {
+  useHomeRoute(company, value.mode, direction, value, onChange);
+  const id = `quick-extra-${value.mode}`;
+  return (
+    <section aria-label={`Also quote ${modeLabel(value.mode)}`} className="space-y-3 rounded-control border border-border p-3">
+      <div className="flex items-center justify-between gap-2">
+        <h5 className="text-sm font-semibold text-foreground">Also quote · {modeLabel(value.mode)}</h5>
+        <Button type="button" variant="ghost" size="sm" onClick={onRemove} aria-label={`Remove ${modeLabel(value.mode)}`} className="hover:bg-danger-soft hover:text-danger-foreground">
+          <Trash2 /> Remove
+        </Button>
+      </div>
+      <LocationPicker id={`${id}-from`} label="From (optional)" inline mode={value.mode} value={value.from} onChange={(from) => onChange({ from })} placeholder="Origin" />
+      <LocationPicker id={`${id}-to`} label="To (optional)" inline mode={value.mode} value={value.to} onChange={(to) => onChange({ to })} placeholder="Destination" />
+    </section>
+  );
+}
 
 /**
- * Quick enquiry: client, mode and route only, so the salesman gets an enquiry ref to reply to the client's email with.
+ * Quick enquiry: client, mode(s) and route only, so the salesman gets an enquiry ref to reply to the client's email with.
  * It's saved as "Details pending" and can't be quoted or sent until the full form is completed.
  */
 export function QuickEnquiryDialog({
@@ -43,11 +64,13 @@ export function QuickEnquiryDialog({
   const [containers, setContainers] = useState<ContainerCount[]>([]);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [extras, setExtras] = useState<QuickExtra[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [ref, setRef] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  useHomeRoute(open && !ref ? enquiryCompany(companies, orgId, client?.org_id) : undefined, mode, direction, { from, to }, (r) => {
+  const company = open && !ref ? enquiryCompany(companies, orgId, client?.org_id) : undefined;
+  useHomeRoute(company, mode, direction, { from, to }, (r) => {
     if (r.from !== undefined) setFrom(r.from);
     if (r.to !== undefined) setTo(r.to);
   });
@@ -62,6 +85,7 @@ export function QuickEnquiryDialog({
     setContainers([]);
     setFrom("");
     setTo("");
+    setExtras([]);
     setError(null);
     setRef(null);
     setCopied(false);
@@ -76,7 +100,7 @@ export function QuickEnquiryDialog({
       const res = await fetch("/api/enquiries", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ quick: true, client_id: client.id, org_id: orgId ? Number(orgId) : null, mode, direction, from, to, clearance_only: clearanceOnly, containers: mode === "sea" ? containers : [] }),
+        body: JSON.stringify({ quick: true, client_id: client.id, org_id: orgId ? Number(orgId) : null, mode, direction, from, to, clearance_only: clearanceOnly, containers: mode === "sea" ? containers : [], extra_modes: extras }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || `Couldn't save the enquiry (server error ${res.status})`);
@@ -143,7 +167,15 @@ export function QuickEnquiryDialog({
               ))}
             </Select>
           )}
-          <Select id="quick-mode" label="Mode" value={mode} onChange={(e) => setMode(e.target.value)}>
+          <Select
+            id="quick-mode"
+            label="Mode"
+            value={mode}
+            onChange={(e) => {
+              setMode(e.target.value);
+              setExtras((list) => list.filter((x) => x.mode !== e.target.value));
+            }}
+          >
             {MODES.map((m) => (
               <option key={m.value} value={m.value}>
                 {m.label}
@@ -180,6 +212,25 @@ export function QuickEnquiryDialog({
           </div>
           <LocationPicker id="quick-from" label="From (optional)" inline mode={mode} value={from} onChange={setFrom} placeholder="Origin port, airport or city" />
           <LocationPicker id="quick-to" label="To (optional)" inline mode={mode} value={to} onChange={setTo} placeholder="Destination port, airport or city" />
+          {extras.map((x) => (
+            <QuickExtraRoute
+              key={x.mode}
+              value={x}
+              company={company}
+              direction={direction}
+              onChange={(patch) => setExtras((list) => list.map((e) => (e.mode === x.mode ? { ...e, ...patch } : e)))}
+              onRemove={() => setExtras((list) => list.filter((e) => e.mode !== x.mode))}
+            />
+          ))}
+          {extras.length < MAX_EXTRA_MODES && (
+            <div className="flex flex-wrap gap-2">
+              {MODES.filter((m) => m.value !== mode && !extras.some((x) => x.mode === m.value)).map((m) => (
+                <Button key={m.value} type="button" variant="secondary" size="sm" onClick={() => setExtras((list) => [...list, { mode: m.value, from: "", to: "" }])}>
+                  <Plus /> Also quote {m.label}
+                </Button>
+              ))}
+            </div>
+          )}
           <ModalFooter>
             <Button type="button" variant="secondary" onClick={close}>
               Cancel

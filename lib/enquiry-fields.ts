@@ -168,6 +168,22 @@ export function parseExtraModes(value: unknown, mainMode: string, direction: unk
   return { data: list };
 }
 
+/** Quick enquiry "Also quote": just the mode and an optional route; the rest waits for Complete details. */
+export function parseQuickExtraModes(value: unknown, mainMode: string): { data: ModeDetails[] } | { error: string } {
+  if (value === undefined || value === null) return { data: [] };
+  if (!Array.isArray(value) || value.length > MAX_EXTRA_MODES) return { error: `Add at most ${MAX_EXTRA_MODES} other modes` };
+  const list: ModeDetails[] = [];
+  for (const raw of value as Record<string, unknown>[]) {
+    const mode = String(raw?.mode ?? "");
+    if (!enquiryModes.includes(mode as never)) return { error: "Invalid mode of transport" };
+    if (mode === mainMode) return { error: `${modeName(mode)} is already the main mode` };
+    if (list.some((m) => m.mode === mode)) return { error: `${modeName(mode)} is listed twice` };
+    const place = (v: unknown) => String(v ?? "").trim();
+    list.push({ mode, from: place(raw.from), to: place(raw.to), job_ref: "", service_type: null, containers: null, reefer_temp: null, gauge: null, truck_type: null });
+  }
+  return { data: list };
+}
+
 export function parseEnquiryDetails(body: Record<string, unknown>): { data: EnquiryDetails } | { error: string } {
   const enquiryDate = parseDateOnly(body.enquiry_date);
   const direction = body.direction === undefined || body.direction === null || body.direction === "" ? null : body.direction;

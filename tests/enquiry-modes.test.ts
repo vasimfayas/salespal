@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseExtraModes, parseModeDetails } from "../lib/enquiry-fields";
+import { parseExtraModes, parseModeDetails, parseQuickExtraModes } from "../lib/enquiry-fields";
 
 const air = { mode: "air", from: "Beijing, China", to: "Hamad International Airport, Qatar", job_ref: "AIGN" };
 
@@ -106,4 +106,15 @@ test("clearance-only export needs no To; From is still required", () => {
   assert.ok("data" in exp && exp.data.to === "");
   assert.deepEqual(parseModeDetails({ ...clearance, from: "" }, "export"), { error: "From is required" });
   assert.deepEqual(parseModeDetails({ ...clearance, job_ref: "SEFL" }, "export"), { error: "From and To are required" });
+});
+
+test("quick enquiry: extra modes take a mode and an optional route", () => {
+  assert.deepEqual(parseQuickExtraModes([{ mode: "air", to: " Hamad International Airport, Qatar " }], "sea"), {
+    data: [{ mode: "air", from: "", to: "Hamad International Airport, Qatar", job_ref: "", service_type: null, containers: null, reefer_temp: null, gauge: null, truck_type: null }],
+  });
+  assert.deepEqual(parseQuickExtraModes(undefined, "sea"), { data: [] });
+  assert.ok("error" in parseQuickExtraModes([{ mode: "sea" }], "sea"));
+  assert.ok("error" in parseQuickExtraModes([{ mode: "air" }, { mode: "air" }], "sea"));
+  assert.ok("error" in parseQuickExtraModes([{ mode: "rail" }], "sea"));
+  assert.ok("error" in parseQuickExtraModes([{ mode: "air" }, { mode: "land" }, { mode: "sea" }], "sea"));
 });

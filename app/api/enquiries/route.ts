@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getTokenUserId, hasRole } from "@/lib/scoping";
 import { applyClientStatus, revalidateClientViews } from "@/lib/client-status-flow";
 import { getEnquiriesPage, resolveEnquiryClient, revalidateEnquiryPages } from "@/lib/enquiries";
-import { enquiryDetailsData, parseEnquiryDetails } from "@/lib/enquiry-fields";
+import { parseQuickExtraModes, enquiryDetailsData, parseEnquiryDetails } from "@/lib/enquiry-fields";
 import { modeOptionData } from "@/lib/enquiry-modes";
 import { enquiryOwnerId } from "@/lib/enquiry-owner";
 import { parseQuoteLines } from "@/lib/quote-lines";
@@ -73,8 +73,9 @@ export async function POST(request: NextRequest) {
         created_by_id: ownerId,
       },
     });
-    if ("data" in details && details.data.extra_modes.length) {
-      await tx.enquiryModeOption.createMany({ data: details.data.extra_modes.map((m) => ({ ...modeOptionData(m), enquiry_id: created.id })) });
+    const extraModes = "data" in details ? details.data.extra_modes : details.extra_modes;
+    if (extraModes.length) {
+      await tx.enquiryModeOption.createMany({ data: extraModes.map((m) => ({ ...modeOptionData(m), enquiry_id: created.id })) });
     }
     await tx.enquiryEvent.create({
       data: {
@@ -119,5 +120,7 @@ function quickDetails(body: Record<string, unknown>) {
   if (containers.some((c) => c.qty > MAX_CONTAINERS_PER_TYPE)) return { error: `Container quantities must be whole numbers from 1 to ${MAX_CONTAINERS_PER_TYPE}` };
   const equipment = containers.length ? { containers, service_type: primaryContainer(containers) } : {};
   const direction = body.direction === "export" ? "export" : body.direction === "import" ? "import" : null;
-  return { quick: { enquiry_date: new Date(new Date().toISOString().slice(0, 10)), mode: body.mode as string, direction, from, to, ...(jobRef ? { job_ref: jobRef, clearance: true } : {}), ...equipment, payment_mode: "cash", details_pending: true } };
+  const extras = parseQuickExtraModes(body.extra_modes, body.mode as string);
+  if ("error" in extras) return extras;
+  return { extra_modes: extras.data, quick: { enquiry_date: new Date(new Date().toISOString().slice(0, 10)), mode: body.mode as string, direction, from, to, ...(jobRef ? { job_ref: jobRef, clearance: true } : {}), ...equipment, payment_mode: "cash", details_pending: true } };
 }
