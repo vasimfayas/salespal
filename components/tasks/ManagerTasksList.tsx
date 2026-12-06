@@ -60,8 +60,9 @@ export function ManagerTasksList({ data, salesmen, currentUser }: ManagerTasksLi
   const [searchQuery, setSearchQuery] = useDebouncedParam("q", set, get("q"));
   const statusFilter = get("status", "all");
   const salesmanFilter = get("salesman", "all");
-  // No type in the URL = "My Tasks" (the server applies the same default).
-  const typeFilter = (get("type") || (get("view") ? "all" : "mine")) as "mine" | "all" | "todo" | "general" | "client";
+  // No type in the URL = "My Tasks" (the server applies the same default). All Tasks is "team": the URL helper drops "all".
+  const rawType = get("type") || (get("view") ? "team" : "mine");
+  const typeFilter = (rawType === "team" ? "all" : rawType) as "mine" | "all" | "todo" | "general" | "client";
   const [pickedClient, setPickedClient] = useState<{ id: number; name: string } | null>(null);
 
   // Modals state
@@ -313,7 +314,7 @@ export function ManagerTasksList({ data, salesmen, currentUser }: ManagerTasksLi
             <select
               value={salesmanFilter}
               // A salesman's tasks are never in "My Tasks", so picking one moves to All Tasks.
-              onChange={(e) => set(e.target.value !== "all" && typeFilter === "mine" ? { salesman: e.target.value, type: "all" } : { salesman: e.target.value })}
+              onChange={(e) => set(e.target.value !== "all" && typeFilter === "mine" ? { salesman: e.target.value, type: "team" } : { salesman: e.target.value })}
               aria-label="Filter by salesman"
               className="w-full rounded-control border border-input bg-card px-3 text-sm text-foreground shadow-xs outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-muted-foreground/70 hover:border-border-strong focus:border-ring focus:ring-3 focus:ring-ring/15 disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-70 w-full h-10 cursor-pointer"
             >
@@ -357,7 +358,7 @@ export function ManagerTasksList({ data, salesmen, currentUser }: ManagerTasksLi
           ]).map((tab) => (
             <button
               key={tab.key}
-              onClick={() => set({ type: tab.key === "mine" ? null : tab.key, view: null })}
+              onClick={() => set({ type: tab.key === "mine" ? null : tab.key === "all" ? "team" : tab.key, view: null })}
               className={cn(
                 "px-3 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer",
                 typeFilter === tab.key && get("view") !== "lead"
