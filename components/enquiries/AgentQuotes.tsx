@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CheckCircle2, Pencil, Plus, Trash2 } from "lucide-react";
+import { CheckCircle2, FileText, Pencil, Plus, Trash2 } from "lucide-react";
+import { useSession } from "next-auth/react";
+import { SendQuoteDialog } from "@/components/enquiries/SendQuoteDialog";
 import { Button } from "@/components/ui/Button";
 import { DialogBody, DialogFooter } from "@/components/ui/dialog";
 import { controlBase, controlHeight, labelClass } from "@/components/ui/field-styles";
@@ -54,6 +56,9 @@ export function AgentQuotes({
   const [draft, setDraft] = useState<Draft | null>(() => (enquiry.quote_options.length ? null : { id: null, agentId: "", mode: enquiry.mode, lines: [emptyQuoteLine()] }));
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [pdfOpen, setPdfOpen] = useState(false);
+  // The client quotation (PDF / email) is for sales roles; operations only price.
+  const canSendQuote = useSession().data?.user.role_id !== 5;
 
   useEffect(() => {
     let live = true;
@@ -318,7 +323,14 @@ export function AgentQuotes({
         <Button type="button" variant="secondary" onClick={onClose}>
           Close
         </Button>
+        {canSendQuote && options.length > 0 && (
+          <Button type="button" onClick={() => setPdfOpen(true)}>
+            <FileText /> Quote PDF
+          </Button>
+        )}
       </DialogFooter>
+      {/* Options saved in this dialog aren't in the enquiry prop until the list refreshes. */}
+      <SendQuoteDialog enquiry={{ ...enquiry, quote_options: options }} open={pdfOpen} onClose={() => setPdfOpen(false)} onSent={onChanged} />
     </>
   );
 }
