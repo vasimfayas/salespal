@@ -10,6 +10,7 @@ import { controlBase, controlHeight, labelClass } from "@/components/ui/field-st
 import { QuoteLinesField, quoteLinesPayload } from "@/components/enquiries/QuoteLinesField";
 import { emptyQuoteLine, filledQuoteLines, linesInBase, quoteTotals, type QuoteLine, type QuoteLineInput } from "@/lib/quote-lines";
 import { currencyTypes, DEFAULT_CURRENCY } from "@/types/shipping-rate";
+import type { QarRates } from "@/lib/fx-rates";
 import { cn, formatAmount, titleCase } from "@/lib/utils";
 import { agentMatchesRoute } from "@/lib/agents";
 import { useLocations } from "@/hooks/useLocations";
@@ -58,11 +59,32 @@ export function AgentQuotes({
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pdfOpen, setPdfOpen] = useState(false);
-  // A new option starts in the currency and rate of the last one saved (agents usually quote in the same one).
+  // Live rates (QAR per unit), fetched the first time a foreign currency is picked; "failed" = type the rate.
+  const [live, setLive] = useState<QarRates | "failed" | null>(null);
+  const liveRate = (currency: string) => (live && live !== "failed" ? live.rates[currency] : undefined);
+  const rateFor = (currency: string, fallback = "") => (currency === DEFAULT_CURRENCY ? "" : String(liveRate(currency) ?? fallback));
+  // A new option starts in the currency of the last one saved (agents usually quote in the same one), at today's rate.
   const lastFx = () => {
     const last = options[options.length - 1];
-    return last ? { currency: last.currency, rate: last.currency === DEFAULT_CURRENCY ? "" : String(last.fx_rate) } : { currency: DEFAULT_CURRENCY, rate: "" };
+    return last ? { currency: last.currency, rate: rateFor(last.currency, String(last.fx_rate)) } : { currency: DEFAULT_CURRENCY, rate: "" };
   };
+  const needsLive = !!draft && draft.currency !== DEFAULT_CURRENCY && live === null;
+  useEffect(() => {
+    if (!needsLive) return;
+    let on = true;
+    fetch("/api/fx-rates")
+      .then((res) => (res.ok ? res.json() : Promise.reject()))
+      .then((data: QarRates) => {
+        if (!on) return;
+        setLive(data);
+        // Fill a rate still empty when the rates arrive.
+        setDraft((d) => (d && d.currency !== DEFAULT_CURRENCY && !d.rate && data.rates[d.currency] ? { ...d, rate: String(data.rates[d.currency]) } : d));
+      })
+      .catch(() => on && setLive("failed"));
+    return () => {
+      on = false;
+    };
+  }, [needsLive]);
   // The client quotation (PDF / email) is for sales roles; operations only price.
   const canSendQuote = useSession().data?.user.role_id !== 5;
 
@@ -215,7 +237,7 @@ export function AgentQuotes({
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block">
               <span className={labelClass}>Currency</span>
-              <select value={draft.currency} onChange={(e) => setDraft({ ...draft, currency: e.target.value })} className={cn(controlBase, controlHeight, "cursor-pointer")}>
+              <select value={draft.currency} onChange={(e) => setDraft({ ...draft, currency: e.target.value, rate: rateFor(e.target.value) })} className={cn(controlBase, controlHeight, "cursor-pointer")}>
                 {currencyTypes.map((c) => (
                   <option key={c} value={c}>
                     {c}
@@ -224,6 +246,7 @@ export function AgentQuotes({
               </select>
             </label>
             {draft.currency !== DEFAULT_CURRENCY && (
+              <div>
               <label className="block">
                 <span className={labelClass}>
                   Rate: 1 {draft.currency} = ? {DEFAULT_CURRENCY}
@@ -240,6 +263,8 @@ export function AgentQuotes({
                   className={cn(controlBase, controlHeight, "tabular-nums")}
                 />
               </label>
+                <LiveRateHint live={live} currency={draft.currency} rate={draft.rate} onUse={(rate) => setDraft({ ...draft, rate })} />
+              </div>
             )}
           </div>
           <QuoteLinesField lines={draft.lines} onChange={(lines) => setDraft({ ...draft, lines })} required />
@@ -386,6 +411,28 @@ function InBase({ lines, rate, className }: { lines: QuoteLine[]; rate: number; 
     <p className={cn("rounded-control bg-muted px-3 py-2 text-xs tabular-nums text-muted-foreground", className)}>
       In {DEFAULT_CURRENCY} at {rate}: cost {formatAmount(t.cost)} · selling <span className="font-semibold text-foreground">{formatAmount(t.selling)}</span> · profit{" "}
       <span className={cn("font-semibold", t.profit < 0 ? "text-danger-foreground" : "text-success-foreground")}>{formatAmount(t.profit)}</span>
+    </p>
+  );
+}
+
+/** Under the rate: where the filled-in rate came from, or that it must be typed. */
+function LiveRateHint({ live, currency, rate, onUse }: { live: QarRates | "failed" | null; currency: string; rate: string; onUse: (rate: string) => void }) {
+  if (live === null) return <p className="mt-1 text-xs text-muted-foreground">Getting today&apos;s rate…</p>;
+  const today = live === "failed" ? undefined : live.rates[currency];
+  if (live === "failed" || today === undefined) return <p className="mt-1 text-xs text-muted-foreground">Live rate unavailable: type it in.</p>;
+  return (
+    <p className="mt-1 text-xs text-muted-foreground">
+      {Number(rate) === today ? "Today's rate" : `Today: ${today}`}
+      {live.updated_at && ` (${new Date(live.updated_at).toLocaleDateString()})`} from{" "}
+      <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer" className="underline hover:text-foreground">
+        ExchangeRate-API
+      </a>
+      . You can change it.
+      {Number(rate) !== today && (
+        <button type="button" onClick={() => onUse(String(today))} className="ml-1 cursor-pointer font-medium text-primary hover:underline">
+          Use today&apos;s
+        </button>
+      )}
     </p>
   );
 }
