@@ -351,10 +351,16 @@ function DocumentDialog({ state, clientId, onClose, onSaved }: { state: DialogSt
   );
 }
 
+/** "6 years" / "8 months" since the established date. */
+function companyAge(iso: string) {
+  const months = Math.floor((Date.now() - Date.parse(iso)) / (30.44 * 86_400_000));
+  return months >= 12 ? `${Math.floor(months / 12)} year${months >= 24 ? "s" : ""}` : `${Math.max(0, months)} month${months === 1 ? "" : "s"}`;
+}
+
 function CrReadNote({ cr }: { cr: { file: File; details: CrDetails | null } | "reading" }) {
   if (cr === "reading") return <p className="text-xs text-muted-foreground">Reading the CR…</p>;
   const d = cr.details;
-  const found = d && (d.cr_no || d.trade_name || d.expiry_date);
+  const found = d && Object.values(d).some((v) => v !== null);
   if (!found) {
     return <p className="rounded-control bg-warning-soft px-3 py-2 text-xs text-warning-foreground">Couldn&apos;t read details from {cr.file.name} (it may be a scan). Enter the expiry date yourself.</p>;
   }
@@ -368,6 +374,14 @@ function CrReadNote({ cr }: { cr: { file: File; details: CrDetails | null } | "r
         <dd>{d.trade_name ?? "Not found"}</dd>
         <dt>Expiry</dt>
         <dd>{d.expiry_date ? `${formatDate(d.expiry_date)} (filled in above)` : "Not found, enter it above"}</dd>
+        <dt>Established</dt>
+        <dd>{d.established_date ? `${formatDate(d.established_date)} (${companyAge(d.established_date)})` : "Not found"}</dd>
+        <dt>Capital</dt>
+        <dd>{d.capital !== null ? `QAR ${d.capital.toLocaleString("en")}` : "Not found"}</dd>
+        <dt>SME class</dt>
+        <dd>{d.sme_class ?? "Not found"}</dd>
+        <dt>Qatari share</dt>
+        <dd>{d.qatari_percent !== null ? `${d.qatari_percent}%` : "Not found"}</dd>
       </dl>
     </div>
   );
