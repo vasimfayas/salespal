@@ -9,12 +9,12 @@ import type { ClientQuoteOption } from "@/lib/client-quote";
 const MODE_NAME: Record<string, string> = { sea: "Sea", air: "Air", land: "Road" };
 
 /** The client's choice on their quote link: one radio card per option (charges with selling price, total), then accept. */
-export function ClientQuoteAccept({ token, companyName, currency, options, readOnly }: { token: string; companyName: string; currency: string; options: ClientQuoteOption[]; readOnly?: boolean }) {
+export function ClientQuoteAccept({ token, companyName, options, readOnly }: { token: string; companyName: string; options: ClientQuoteOption[]; readOnly?: boolean }) {
   const [choice, setChoice] = useState<number | null>(options.length === 1 ? options[0].option_id : null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<ClientQuoteOption | null>(null);
-  const money = (n: number) => `${currency} ${new Intl.NumberFormat("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n)}`;
+  const money = (currency: string, n: number) => `${currency} ${new Intl.NumberFormat("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n)}`;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -69,7 +69,7 @@ export function ClientQuoteAccept({ token, companyName, currency, options, readO
                     {o.equipment && ` · ${o.equipment}`}
                   </p>
                 </div>
-                <p className="text-base font-semibold tabular-nums text-foreground">{money(o.total)}</p>
+                <p className="text-base font-semibold tabular-nums text-foreground">{money(o.currency, o.total)}</p>
               </div>
               <table className="w-full text-sm">
                 <caption className="sr-only">Charges for option {o.number}</caption>
@@ -79,7 +79,7 @@ export function ClientQuoteAccept({ token, companyName, currency, options, readO
                       <th scope="row" className="px-5 py-2 text-left font-normal text-foreground">
                         {l.label}
                       </th>
-                      <td className="px-5 py-2 text-right tabular-nums text-foreground">{money(l.selling)}</td>
+                      <td className="px-5 py-2 text-right tabular-nums text-foreground">{money(o.currency, l.selling)}</td>
                     </tr>
                   ))}
                 </tbody>

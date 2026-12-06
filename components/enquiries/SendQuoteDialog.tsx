@@ -5,7 +5,6 @@ import { CheckCircle2, Copy, Download, Loader2, MailWarning, Send } from "lucide
 import { EmailTemplateEditor } from "@/components/email/EmailTemplateEditor";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
-import { Select } from "@/components/ui/Select";
 import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { useEmailJobs } from "@/hooks/useEmailJobs";
 import { buildClientQuoteSnapshot, CLIENT_QUOTE_DEFAULT_DAYS, clientQuoteSummary } from "@/lib/client-quote";
@@ -13,12 +12,11 @@ import { templateProblem, type EmailTemplate, type EmailVars } from "@/lib/email
 import { groupOptions, optionTitle } from "@/lib/quote-option-groups";
 import { cn, formatAmount } from "@/lib/utils";
 import type { EnquiryListItem } from "@/types/enquiry";
-import { currencyTypes, DEFAULT_CURRENCY } from "@/types/shipping-rate";
 
 const isoDate = (d: Date) => d.toISOString().slice(0, 10);
 
 /**
- * "Send quote to client": tick the options to offer (the one in use by default), currency, validity and email. The
+ * "Send quote to client": tick the options to offer (the one in use by default; each in its own currency), validity and email. The
  * client gets the PDF and a link to accept one; they never see cost, profit or the agent. "Download PDF only" makes
  * the same PDF to share by hand, without a link or record.
  */
@@ -36,11 +34,6 @@ function SendQuoteBody({ enquiry, onClose, onSent }: { enquiry: EnquiryListItem;
   const [selected, setSelected] = useState<Set<number>>(
     () => new Set(enquiry.selected_quote_option_id ? [enquiry.selected_quote_option_id] : enquiry.quote_options.map((o) => o.id)),
   );
-  // The options' own currency when they share one; else QAR (every option converts to it).
-  const [currency, setCurrency] = useState(() => {
-    const picked = enquiry.quote_options.filter((o) => selected.has(o.id)).map((o) => o.currency);
-    return picked.length && picked.every((c) => c === picked[0]) ? picked[0] : DEFAULT_CURRENCY;
-  });
   const [validUntil, setValidUntil] = useState(() => isoDate(new Date(Date.now() + CLIENT_QUOTE_DEFAULT_DAYS * 86_400_000)));
   const [email, setEmail] = useState(enquiry.client_email || enquiry.client_form?.email || "");
   const [saved, setSaved] = useState<EmailTemplate | null>(null);
@@ -70,9 +63,8 @@ function SendQuoteBody({ enquiry, onClose, onSent }: { enquiry: EnquiryListItem;
   }, [enquiry.company.id, enquiry.id]);
 
   const ids = [...selected];
-  const snapshot = ids.length ? buildClientQuoteSnapshot(enquiry, ids, currency) : [];
+  const snapshot = ids.length ? buildClientQuoteSnapshot(enquiry, ids) : [];
   const offered = Array.isArray(snapshot) ? snapshot : [];
-  const currencyProblem = Array.isArray(snapshot) ? null : snapshot.error;
   const days = Math.max(1, Math.ceil((Date.parse(validUntil) - Date.parse(isoDate(new Date()))) / 86_400_000));
   const vars: EmailVars = {
     company: context?.company ?? enquiry.company.name,
@@ -81,11 +73,11 @@ function SendQuoteBody({ enquiry, onClose, onSent }: { enquiry: EnquiryListItem;
     link: `${typeof window === "undefined" ? "" : window.location.origin}/quote/…`,
     valid_days: Number.isFinite(days) ? days : CLIENT_QUOTE_DEFAULT_DAYS,
     logo_src: context?.logo_src,
-    options: clientQuoteSummary(offered, currency),
+    options: clientQuoteSummary(offered),
   };
   const edited = !!saved && !!draft && (draft.subject !== saved.subject || draft.body !== saved.body);
   const mailProblem = draft ? templateProblem(draft) : null;
-  const payload = { option_ids: ids, currency, valid_until: validUntil, email };
+  const payload = { option_ids: ids, valid_until: validUntil, email };
 
   async function send(e: React.FormEvent) {
     e.preventDefault();
@@ -211,20 +203,8 @@ function SendQuoteBody({ enquiry, onClose, onSent }: { enquiry: EnquiryListItem;
               </ul>
             )}
           </fieldset>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Select id="cq-currency" label="Currency" value={currency} onChange={(e) => setCurrency(e.target.value)}>
-              {currencyTypes.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </Select>
+          <div className="grid gap-3 sm:grid-cols-2">
             <Input id="cq-valid" label="Valid until" type="date" required min={isoDate(new Date())} value={validUntil} onChange={(e) => setValidUntil(e.target.value)} />
-            {currencyProblem && (
-              <p role="alert" className="text-sm font-medium text-danger-foreground sm:col-span-3">
-                {currencyProblem}
-              </p>
-            )}
             <Input id="cq-email" label="Client email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@client.com" />
           </div>
           {draft ? (
@@ -239,10 +219,10 @@ function SendQuoteBody({ enquiry, onClose, onSent }: { enquiry: EnquiryListItem;
           <Button type="button" variant="secondary" onClick={onClose} disabled={!!busy}>
             Cancel
           </Button>
-          <Button type="button" variant="secondary" onClick={download} loading={busy === "pdf"} disabled={!ids.length || !!currencyProblem || !!busy}>
+          <Button type="button" variant="secondary" onClick={download} loading={busy === "pdf"} disabled={!ids.length || !!busy}>
             <Download /> Download PDF only
           </Button>
-          <Button type="submit" loading={busy === "send"} disabled={!ids.length || !email || !!currencyProblem || !!busy}>
+          <Button type="submit" loading={busy === "send"} disabled={!ids.length || !email || !!busy}>
             <Send /> Send email + PDF
           </Button>
         </DialogFooter>

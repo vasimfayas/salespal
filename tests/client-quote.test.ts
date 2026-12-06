@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildClientQuoteSnapshot } from "../lib/client-quote";
+import { buildClientQuoteSnapshot, clientQuoteSummary, readClientQuoteOptions } from "../lib/client-quote";
 
 const enquiry = {
   mode: "sea", from: "Qingdao", to: "Hamad Port", service_type: "lcl", truck_type: null, containers: [],
@@ -12,7 +12,7 @@ const enquiry = {
 };
 
 test("client quote snapshot keeps only label and selling per line, totals the selling", () => {
-  const snap = buildClientQuoteSnapshot(enquiry, [7], "QAR");
+  const snap = buildClientQuoteSnapshot(enquiry, [7]);
   assert.ok(Array.isArray(snap));
   assert.equal(snap[0].total, 700);
   assert.deepEqual(snap[0].lines, [{ label: "Freight", selling: 550 }, { label: "Handling", selling: 150 }]);
@@ -24,7 +24,7 @@ test("client quote snapshot keeps only label and selling per line, totals the se
 });
 
 test("an option of an extra mode shows that mode's route", () => {
-  const snap = buildClientQuoteSnapshot(enquiry, [8, 7], "QAR");
+  const snap = buildClientQuoteSnapshot(enquiry, [8, 7]);
   assert.ok(Array.isArray(snap));
   assert.deepEqual(snap.map((o) => o.option_id), [7, 8]);
   assert.equal(snap[1].mode, "air");
@@ -33,16 +33,16 @@ test("an option of an extra mode shows that mode's route", () => {
 });
 
 test("snapshot refuses no options and unknown options", () => {
-  assert.deepEqual(buildClientQuoteSnapshot(enquiry, [], "QAR"), { error: "Pick at least one option" });
-  assert.deepEqual(buildClientQuoteSnapshot(enquiry, [99], "QAR"), { error: "An option no longer exists" });
+  assert.deepEqual(buildClientQuoteSnapshot(enquiry, []), { error: "Pick at least one option" });
+  assert.deepEqual(buildClientQuoteSnapshot(enquiry, [99]), { error: "An option no longer exists" });
 });
 
 test("quotation PDF is a PDF with the options on it", async () => {
   const { buildClientQuotePdf } = await import("../lib/client-quote-pdf");
   const { PDFDocument } = await import("pdf-lib");
-  const snap = buildClientQuoteSnapshot(enquiry, [7, 8], "QAR");
+  const snap = buildClientQuoteSnapshot(enquiry, [7, 8]);
   assert.ok(Array.isArray(snap));
-  const bytes = await buildClientQuotePdf({ companyName: "Acme Logistics", logo: null, clientName: "Doha Traders", ref: "ACM-00019", currency: "QAR", validUntil: "2026-12-19", options: snap });
+  const bytes = await buildClientQuotePdf({ companyName: "Acme Logistics", logo: null, clientName: "Doha Traders", ref: "ACM-00019", validUntil: "2026-12-19", options: snap });
   assert.equal(new TextDecoder().decode(bytes.slice(0, 4)), "%PDF");
   assert.ok((await PDFDocument.load(bytes)).getPageCount() >= 1);
 });
@@ -55,21 +55,19 @@ test("client quote email has the accept link and the options", async () => {
   assert.equal(mail.subject, "Quotation ACM-00019 — Acme");
 });
 
-test("client quote request: currency from the list, a date from today, a valid email", async () => {
+test("client quote request: a date from today, a valid email", async () => {
   const { parseClientQuoteRequest } = await import("../lib/client-quote");
-  const ok = { option_ids: [7, "8"], currency: "QAR", valid_until: "2026-12-19", email: "a@b.com" };
-  assert.deepEqual(parseClientQuoteRequest(ok, "2026-12-05", true), { data: { option_ids: [7, 8], currency: "QAR", valid_until: "2026-12-19", email: "a@b.com" } });
-  assert.deepEqual(parseClientQuoteRequest({ ...ok, currency: "XYZ" }, "2026-12-05", true), { error: "Pick a currency" });
+  const ok = { option_ids: [7, "8"], valid_until: "2026-12-19", email: "a@b.com" };
+  assert.deepEqual(parseClientQuoteRequest(ok, "2026-12-05", true), { data: { option_ids: [7, 8], valid_until: "2026-12-19", email: "a@b.com" } });
   assert.deepEqual(parseClientQuoteRequest({ ...ok, valid_until: "2026-12-04" }, "2026-12-05", true), { error: "Valid until must be today or later" });
   assert.deepEqual(parseClientQuoteRequest({ ...ok, email: "nope" }, "2026-12-05", true), { error: "Enter a valid email address" });
-  assert.deepEqual(parseClientQuoteRequest({ ...ok, email: "" }, "2026-12-05", false), { data: { option_ids: [7, 8], currency: "QAR", valid_until: "2026-12-19", email: "" } });
+  assert.deepEqual(parseClientQuoteRequest({ ...ok, email: "" }, "2026-12-05", false), { data: { option_ids: [7, 8], valid_until: "2026-12-19", email: "" } });
 });
 
 test("options summary for the email lists each option's mode, route and total", async () => {
-  const { clientQuoteSummary } = await import("../lib/client-quote");
-  const snap = buildClientQuoteSnapshot(enquiry, [7], "QAR");
+  const snap = buildClientQuoteSnapshot(enquiry, [7]);
   assert.ok(Array.isArray(snap));
-  assert.equal(clientQuoteSummary(snap, "QAR"), "Option 1 · Sea, Qingdao → Hamad Port: QAR 700.00");
+  assert.equal(clientQuoteSummary(snap), "Option 1 · Sea, Qingdao → Hamad Port: QAR 700.00");
 });
 
 test("client quote link: replaced, expired (after the valid day), accepted or closed are refused", async () => {
@@ -101,14 +99,15 @@ test("options can be sent and accepted before one is used as the quote", async (
   assert.equal(clientQuoteProblem(open, "lost", day), "This quote is no longer open.");
 });
 
-test("client quote: a USD option is shown in USD as typed, or in QAR at its rate; another currency is refused", () => {
-  const usd = { ...enquiry, quote_options: [{ ...enquiry.quote_options[0], currency: "USD", fx_rate: 3.64 }] };
-  const inUsd = buildClientQuoteSnapshot(usd, [7], "USD");
-  assert.ok(Array.isArray(inUsd));
-  assert.equal(inUsd[0].total, 700);
-  const inQar = buildClientQuoteSnapshot(usd, [7], "QAR");
-  assert.ok(Array.isArray(inQar));
-  assert.deepEqual(inQar[0].lines, [{ label: "Freight", selling: 2002 }, { label: "Handling", selling: 546 }]);
-  assert.equal(inQar[0].total, 2548);
-  assert.deepEqual(buildClientQuoteSnapshot(usd, [7], "EUR"), { error: "Option 1 is in USD: send it in USD or QAR" });
+test("client quote: each option keeps its own currency, as typed (no conversion)", () => {
+  const mixed = { ...enquiry, quote_options: [enquiry.quote_options[0], { ...enquiry.quote_options[1], currency: "USD", fx_rate: 3.64 }] };
+  const snap = buildClientQuoteSnapshot(mixed, [7, 8]);
+  assert.ok(Array.isArray(snap));
+  assert.deepEqual(snap.map((o) => [o.currency, o.total]), [["QAR", 700], ["USD", 1000]]);
+  assert.equal(clientQuoteSummary(snap), "Option 1 · Sea, Qingdao → Hamad Port: QAR 700.00\nOption 2 · Air, Beijing → Hamad International Airport: USD 1,000.00");
+});
+
+test("client quote: quotations sent before per-option currency read as the quotation's currency", () => {
+  const old = [{ option_id: 7, number: 1, mode: "sea", from: "A", to: "B", equipment: null, lines: [{ label: "Freight", selling: 5 }], total: 5 }];
+  assert.equal(readClientQuoteOptions(old, "EUR")[0].currency, "EUR");
 });

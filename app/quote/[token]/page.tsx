@@ -31,7 +31,7 @@ export default async function ClientQuotePage({ params }: { params: Promise<{ to
     );
   }
   const org = quote.enquiry.organization;
-  const options = readClientQuoteOptions(quote.options);
+  const options = readClientQuoteOptions(quote.options, quote.currency);
   const problem = clientQuoteProblem(quote, quote.enquiry.status, new Date());
   const accepted = options.find((o) => o.option_id === quote.accepted_option_id);
 
@@ -56,7 +56,7 @@ export default async function ClientQuotePage({ params }: { params: Promise<{ to
           Contact {org.name} if you&apos;d still like to go ahead.
         </Notice>
       ) : null}
-      <ClientQuoteAccept token={token} companyName={org.name} currency={quote.currency} options={options} readOnly={!!problem} />
+      <ClientQuoteAccept token={token} companyName={org.name} options={options} readOnly={!!problem} />
     </Shell>
   );
 }

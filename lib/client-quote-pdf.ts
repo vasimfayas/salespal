@@ -14,7 +14,6 @@ export async function buildClientQuotePdf(q: {
   logo: Uint8Array | null;
   clientName: string;
   ref: string;
-  currency: string;
   validUntil: string;
   options: ClientQuoteOption[];
 }): Promise<Uint8Array> {
@@ -37,7 +36,7 @@ export async function buildClientQuotePdf(q: {
   // Standard fonts only cover WinAnsi; drop characters they can't draw (e.g. Arabic names) instead of failing.
   const charset = new Set(font.getCharacterSet());
   const safe = (s: string) => [...s].filter((c) => charset.has(c.codePointAt(0)!)).join("").trim();
-  const money = (n: number) => `${q.currency} ${new Intl.NumberFormat("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n)}`;
+  const money = (currency: string, n: number) => `${currency} ${new Intl.NumberFormat("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n)}`;
 
   let logo: PDFImage | null = null;
   if (q.logo) logo = await doc.embedPng(q.logo).catch(() => doc.embedJpg(q.logo!).catch(() => null));
@@ -80,20 +79,20 @@ export async function buildClientQuotePdf(q: {
     if (o.equipment) right(o.equipment, W - M, y, 9, font, MUTED);
     y -= 18;
     text("CHARGE", M, y, 7, bold, MUTED);
-    right(`AMOUNT (${q.currency})`, W - M, y, 7, bold, MUTED);
+    right(`AMOUNT (${o.currency})`, W - M, y, 7, bold, MUTED);
     y -= 6;
     page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.5, color: LINE });
     y -= 13;
     for (const l of o.lines) {
       ensure(16);
       text(l.label, M, y, 9);
-      right(money(l.selling), W - M, y, 9);
+      right(money(o.currency, l.selling), W - M, y, 9);
       y -= 16;
     }
     page.drawLine({ start: { x: M, y: y + 10 }, end: { x: W - M, y: y + 10 }, thickness: 0.5, color: LINE });
     y -= 4;
     text("Total", M, y, 10, bold);
-    right(money(o.total), W - M, y, 10, bold);
+    right(money(o.currency, o.total), W - M, y, 10, bold);
     y -= 26;
   }
   footer();

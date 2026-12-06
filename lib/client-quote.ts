@@ -1,8 +1,7 @@
 import { groupOptions } from "@/lib/quote-option-groups";
 import { withMode } from "@/lib/mode-view";
-import { linesInBase, readQuoteLines } from "@/lib/quote-lines";
+import { readQuoteLines } from "@/lib/quote-lines";
 import { equipmentLabel, routePlace, type EnquiryListItem } from "@/types/enquiry";
-import { currencyTypes, DEFAULT_CURRENCY } from "@/types/shipping-rate";
 
 /** One option as the client sees it: never cost, profit or the agent. */
 export type ClientQuoteOption = {
@@ -14,6 +13,8 @@ export type ClientQuoteOption = {
   equipment: string | null;
   lines: { label: string; selling: number }[];
   total: number;
+  /** The option's own currency, as the agent quoted it (never converted). */
+  currency: string;
 };
 
 export const CLIENT_QUOTE_DEFAULT_DAYS = 14;
@@ -29,19 +30,14 @@ type SnapshotEnquiry = Pick<EnquiryListItem, "mode" | "from" | "to" | "service_t
  * The chosen options frozen for the client, numbered 1, 2… in the order the dialog lists them (by agent, then no agent),
  * each with its own mode's route and equipment. Only label + selling per line is copied, so cost can't leak.
  */
-/**
- * `currency` is the quotation's: an option in it is shown as typed; in QAR, any option is converted at its rate. There's
- * no rate between two foreign currencies, so mixing those is refused.
- */
-export function buildClientQuoteSnapshot(enquiry: SnapshotEnquiry, optionIds: number[], currency: string): ClientQuoteOption[] | { error: string } {
+/** Each option is offered in its own currency, as typed, so options in USD and QAR can sit side by side. */
+export function buildClientQuoteSnapshot(enquiry: SnapshotEnquiry, optionIds: number[]): ClientQuoteOption[] | { error: string } {
   if (!optionIds.length) return { error: "Pick at least one option" };
   if (optionIds.some((id) => !enquiry.quote_options.some((o) => o.id === id))) return { error: "An option no longer exists" };
   const ordered = groupOptions(enquiry.quote_options, []).flatMap((g) => g.options).filter((o) => optionIds.includes(o.id));
-  const foreign = ordered.findIndex((o) => o.currency !== currency && currency !== DEFAULT_CURRENCY);
-  if (foreign >= 0) return { error: `Option ${foreign + 1} is in ${ordered[foreign].currency}: send it in ${ordered[foreign].currency} or ${DEFAULT_CURRENCY}` };
   return ordered.map((o, i) => {
     const shown = withMode(enquiry, enquiry.extra_modes.find((m) => m.mode === o.mode && m.mode !== enquiry.mode));
-    const lines = linesInBase(readQuoteLines(o.lines), o.currency === currency ? 1 : o.fx_rate).map((l) => ({ label: l.label, selling: l.selling }));
+    const lines = readQuoteLines(o.lines).map((l) => ({ label: l.label, selling: l.selling }));
     return {
       option_id: o.id,
       number: i + 1,
@@ -52,6 +48,7 @@ export function buildClientQuoteSnapshot(enquiry: SnapshotEnquiry, optionIds: nu
       equipment: equipmentLabel(shown) || null,
       lines,
       total: Math.round(lines.reduce((sum, l) => sum + l.selling, 0) * 100) / 100,
+      currency: o.currency,
     };
   });
 }
@@ -63,20 +60,18 @@ const money = (currency: string, n: number) => `${currency} ${new Intl.NumberFor
 /** Body of "Send quote to client" / "Download PDF" (`needsEmail` false for the download). `today` is YYYY-MM-DD. */
 export function parseClientQuoteRequest(body: Record<string, unknown>, today: string, needsEmail: boolean) {
   const optionIds = [...new Set((Array.isArray(body.option_ids) ? body.option_ids : []).map(Number).filter((n) => Number.isInteger(n) && n > 0))];
-  const currency = String(body.currency ?? "");
   const validUntil = String(body.valid_until ?? "");
   const email = String(body.email ?? "").trim();
   if (!optionIds.length) return { error: "Pick at least one option" } as const;
-  if (!(currencyTypes as readonly string[]).includes(currency)) return { error: "Pick a currency" } as const;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(validUntil) || Number.isNaN(Date.parse(validUntil))) return { error: "Enter the valid until date" } as const;
   if (validUntil < today) return { error: "Valid until must be today or later" } as const;
   if (needsEmail && (!EMAIL.test(email) || email.length > 254)) return { error: "Enter a valid email address" } as const;
-  return { data: { option_ids: optionIds, currency, valid_until: validUntil, email } } as const;
+  return { data: { option_ids: optionIds, valid_until: validUntil, email } } as const;
 }
 
 /** One line per option for the email's {{options}}. */
-export const clientQuoteSummary = (options: ClientQuoteOption[], currency: string) =>
-  options.map((o) => `Option ${o.number} · ${MODE_NAME[o.mode] ?? o.mode}, ${o.from} → ${o.to}: ${money(currency, o.total)}`).join("\n");
+export const clientQuoteSummary = (options: ClientQuoteOption[]) =>
+  options.map((o) => `Option ${o.number} · ${MODE_NAME[o.mode] ?? o.mode}, ${o.from} → ${o.to}: ${money(o.currency, o.total)}`).join("\n");
 
 /** Why a client quote link can't be accepted, or null. Valid through the whole `valid_until` day (UTC). */
 export function clientQuoteProblem(q: { valid_until: Date; superseded_at: Date | null; accepted_at: Date | null }, enquiryStatus: string, now: Date): string | null {
@@ -88,9 +83,12 @@ export function clientQuoteProblem(q: { valid_until: Date; superseded_at: Date |
 }
 
 /** A stored snapshot back as options (anything malformed is dropped). */
-export function readClientQuoteOptions(value: unknown): ClientQuoteOption[] {
+/** Stored snapshot back to options; ones sent before per-option currency take the quotation's (`fallbackCurrency`). */
+export function readClientQuoteOptions(value: unknown, fallbackCurrency: string): ClientQuoteOption[] {
   if (!Array.isArray(value)) return [];
-  return value.filter((o): o is ClientQuoteOption => !!o && typeof o === "object" && Number.isInteger(o.option_id) && Array.isArray(o.lines));
+  return value
+    .filter((o): o is ClientQuoteOption => !!o && typeof o === "object" && Number.isInteger(o.option_id) && Array.isArray(o.lines))
+    .map((o) => ({ ...o, currency: typeof o.currency === "string" && o.currency ? o.currency : fallbackCurrency }));
 }
 
 /** "Client chose Option 2 · Sea": the accepted option of the enquiry's latest accepted quote, or null. */

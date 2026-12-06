@@ -17,14 +17,14 @@ export async function POST(req: Request, context: { params: Promise<{ token: str
   if (!allowAttempt(`client-quote:${clientIp(req.headers)}`, 20, 10 * 60_000)) return NextResponse.json({ error: "Too many requests. Try again later." }, { status: 429 });
   const quote = await prisma.clientQuote.findUnique({
     where: { token },
-    select: { id: true, enquiry_id: true, options: true, valid_until: true, superseded_at: true, accepted_at: true, sent_by_id: true, enquiry: { select: { status: true } } },
+    select: { id: true, enquiry_id: true, options: true, currency: true, valid_until: true, superseded_at: true, accepted_at: true, sent_by_id: true, enquiry: { select: { status: true } } },
   });
   if (!quote) return NextResponse.json({ error: "This link isn't valid." }, { status: 404 });
   const problem = clientQuoteProblem(quote, quote.enquiry.status, new Date());
   if (problem) return NextResponse.json({ error: problem }, { status: 409 });
 
   const body = await req.json().catch(() => ({}));
-  const option = readClientQuoteOptions(quote.options).find((o) => o.option_id === Number(body.option_id));
+  const option = readClientQuoteOptions(quote.options, quote.currency).find((o) => o.option_id === Number(body.option_id));
   if (!option) return NextResponse.json({ error: "Pick one of the options" }, { status: 400 });
 
   const saved = await prisma.$transaction(async (tx) => {

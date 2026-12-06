@@ -12,7 +12,7 @@ import { clientQuotePath, clientQuoteSummary, newClientQuoteToken } from "@/lib/
 import { pdfFileName, prepareClientQuote } from "@/lib/client-quote-send";
 
 /**
- * "Send quote to client" (body: option_ids, currency, valid_until, email, optional subject + body): freezes the
+ * "Send quote to client" (body: option_ids, valid_until, email, optional subject + body): freezes the
  * options (selling only), replaces any earlier open quote of the enquiry, and emails the PDF with a link to accept one.
  * Responds with the link too, to share by hand when email is off or fails.
  */
@@ -56,7 +56,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
     sender: sender.name,
     link: url,
     valid_days: validDays,
-    options: clientQuoteSummary(q.options, q.currency),
+    options: clientQuoteSummary(q.options),
   });
   const emailJobId = await queueEmail({ kind: "client_quote", to: q.email, ...mail, logoPath: q.logoPath, attachmentPath: pdfPath });
   return NextResponse.json({ url, path: clientQuotePath(quoteToken), email_job_id: emailJobId }, { status: 201 });
