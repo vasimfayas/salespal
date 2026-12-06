@@ -154,7 +154,9 @@ export async function getTasksPage(scope: Scope, params: SearchParams): Promise<
   const viewParam = param(params, "view") as TaskView | undefined;
   const view: TaskView = viewParam && taskViews.includes(viewParam) ? viewParam : "all";
   const viewPart = viewSql(view, userId);
-  const where = whereSql(viewPart ? [...baseParts, viewPart] : baseParts);
+  // Owner / manager lists open on "My Tasks" (assigned to them) unless a type tab or view is picked; the tab counts stay team-wide.
+  const mine = "alsoUser" in scope && scope.alsoUser && !viewParam && (param(params, "type") || "mine") === "mine" ? Prisma.sql`x.assigned_to_id = ${scope.alsoUser}` : null;
+  const where = whereSql([...baseParts, viewPart, mine].filter((p): p is Prisma.Sql => !!p));
   const baseWhere = whereSql(baseParts);
   const countFor = (v: TaskView) => Prisma.sql`COUNT(*) FILTER (WHERE ${viewSql(v, userId) ?? Prisma.sql`TRUE`})::int`;
 

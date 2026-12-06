@@ -60,7 +60,8 @@ export function ManagerTasksList({ data, salesmen, currentUser }: ManagerTasksLi
   const [searchQuery, setSearchQuery] = useDebouncedParam("q", set, get("q"));
   const statusFilter = get("status", "all");
   const salesmanFilter = get("salesman", "all");
-  const typeFilter = (get("type") || "all") as "all" | "todo" | "general" | "client";
+  // No type in the URL = "My Tasks" (the server applies the same default).
+  const typeFilter = (get("type") || (get("view") ? "all" : "mine")) as "mine" | "all" | "todo" | "general" | "client";
   const [pickedClient, setPickedClient] = useState<{ id: number; name: string } | null>(null);
 
   // Modals state
@@ -311,12 +312,12 @@ export function ManagerTasksList({ data, salesmen, currentUser }: ManagerTasksLi
           <div>
             <select
               value={salesmanFilter}
-              onChange={(e) => set({ salesman: e.target.value })}
+              // A salesman's tasks are never in "My Tasks", so picking one moves to All Tasks.
+              onChange={(e) => set(e.target.value !== "all" && typeFilter === "mine" ? { salesman: e.target.value, type: "all" } : { salesman: e.target.value })}
               aria-label="Filter by salesman"
               className="w-full rounded-control border border-input bg-card px-3 text-sm text-foreground shadow-xs outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-muted-foreground/70 hover:border-border-strong focus:border-ring focus:ring-3 focus:ring-ring/15 disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-70 w-full h-10 cursor-pointer"
             >
               <option value="all">All Salesmen</option>
-              <option value={currentUser.id}>My tasks</option>
               {salesmen.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
@@ -348,6 +349,7 @@ export function ManagerTasksList({ data, salesmen, currentUser }: ManagerTasksLi
         {/* Type filter tabs */}
         <div className="flex items-center gap-1.5 bg-muted p-1 rounded-xl w-fit">
           {([
+            { key: "mine" as const, label: "My Tasks" },
             { key: "all" as const, label: "All Tasks" },
             { key: "todo" as const, label: "To do" },
             { key: "general" as const, label: "General" },
@@ -355,7 +357,7 @@ export function ManagerTasksList({ data, salesmen, currentUser }: ManagerTasksLi
           ]).map((tab) => (
             <button
               key={tab.key}
-              onClick={() => set({ type: tab.key, view: null })}
+              onClick={() => set({ type: tab.key === "mine" ? null : tab.key, view: null })}
               className={cn(
                 "px-3 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer",
                 typeFilter === tab.key && get("view") !== "lead"
