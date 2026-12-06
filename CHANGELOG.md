@@ -2,6 +2,25 @@
 
 Newest first. Types: Added, Changed, Fixed. Tag each release `vX.Y.Z` (fix = patch, feature = minor, breaking = major).
 
+## 1.16.0 - 2026-12-06
+
+### Added
+- Quote options: several priced options per enquiry (agent optional), grouped by agent. Each option has a currency and a rate to QAR, filled from a daily live feed (open.er-api.com) and editable. Using an option saves its lines in QAR.
+- Multi-mode enquiries: "Also quote" other modes (own route, job ref, equipment) in the full and quick enquiry. Send to agent per mode; quoting with another mode's option makes it the main mode.
+- Client quotation: send chosen options as a PDF (selling per line and total, never cost or agent) by email with an accept link, or download the PDF only. The client accepts one option; the choice shows on the enquiry. Each option is shown in its own currency.
+- Quote dialog: Quote PDF button. Enquiry panel: list of saved options.
+- Operations role: sees its companies' clients (view only), raises enquiries for them (owned by the client's salesman) and quotes.
+- Tasks: badge with the user's open tasks on the menu; "My Tasks" tab for owners and managers, first and default.
+- Client documents: uploading a CR PDF reads the CR no., name, expiry, established date (company age), capital, SME class and Qatari share. The expiry fills the form; the other four are saved on the client and shown on the client page.
+
+### Changed
+- Clearance-only import / export: From / To is optional. The enquiry form says which required field blocks the save.
+- Quick enquiries can be quoted and sent to the client; confirming and agents still need the full details.
+- Send to client defaults to the client's email on file. Dialog buttons stay visible on short screens.
+
+### Fixed
+- Tasks: the All Tasks tab fell back to My Tasks.
+
 ## 1.15.0 - 2026-12-05
 
 ### Added
