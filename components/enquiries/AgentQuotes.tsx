@@ -346,25 +346,25 @@ export function AgentQuotes({
                 <thead className="text-xs text-muted-foreground">
                   <tr>
                     <th scope="col" className="pb-1 text-left font-medium">Charge</th>
-                    <th scope="col" className="pb-1 text-right font-medium">Cost ({o.currency})</th>
-                    <th scope="col" className="pb-1 text-right font-medium">Selling ({o.currency})</th>
+                    <th scope="col" className="pb-1 text-right font-medium">Cost</th>
+                    <th scope="col" className="pb-1 text-right font-medium">Selling</th>
                   </tr>
                 </thead>
                 <tbody className="tabular-nums">
                   {o.lines.map((l, i) => (
                     <tr key={i}>
                       <td className="py-0.5 text-foreground">{l.label}</td>
-                      <td className="py-0.5 text-right text-foreground">{formatAmount(l.cost)}</td>
-                      <td className="py-0.5 text-right text-foreground">{formatAmount(l.selling)}</td>
+                      <td className="py-0.5 text-right text-foreground">{formatAmount(l.cost)} {o.currency}</td>
+                      <td className="py-0.5 text-right text-foreground">{formatAmount(l.selling)} {o.currency}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
               <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2 text-sm">
                 <span className="tabular-nums text-muted-foreground">
-                  Cost {formatAmount(o.cost)} · Selling <span className="font-semibold text-foreground">{formatAmount(o.selling)}</span> · Profit{" "}
+                  Cost {formatAmount(o.cost)} {o.currency} · Selling <span className="font-semibold text-foreground">{formatAmount(o.selling)} {o.currency}</span> · Profit{" "}
                   <span className={cn("font-semibold", o.selling - o.cost < 0 ? "text-danger-foreground" : "text-success-foreground")}>
-                    {formatAmount(o.selling - o.cost)}
+                    {formatAmount(o.selling - o.cost)} {o.currency}
                   </span>
                 </span>
                 {o.currency !== DEFAULT_CURRENCY && <InBase lines={o.lines} rate={o.fx_rate} className="w-full" />}
