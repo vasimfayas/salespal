@@ -26,12 +26,12 @@ function LogoutOverlay() {
 }
 
 /** Sidebar + topbar + scrollable content area for every /dashboard page. */
-export function AppShell({ children }: { children: React.ReactNode }) {
+export function AppShell({ children, openTasks = 0 }: { children: React.ReactNode; openTasks?: number }) {
   return (
     <ShellProvider>
       <RouteProgress />
       <div className="flex h-dvh bg-background">
-        <Sidebar />
+        <Sidebar openTasks={openTasks} />
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
           <Topbar />
           <main id="main-content" className="flex-1 overflow-auto">
@@ -40,7 +40,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           </main>
         </div>
-        <MobileTabBar />
+        <MobileTabBar openTasks={openTasks} />
         <LogoutOverlay />
       </div>
     </ShellProvider>

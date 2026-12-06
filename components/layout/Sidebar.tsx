@@ -32,8 +32,20 @@ function Brand({ compact = false }: { compact?: boolean }) {
   );
 }
 
+/** Small count pill (e.g. open tasks on the Tasks link). */
+function CountBadge({ count, className }: { count: number; className?: string }) {
+  if (!count) return null;
+  return (
+    <span className={cn("inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-danger px-1 text-[10px] font-semibold leading-none text-white tabular-nums", className)}>
+      {count > 99 ? "99+" : count}
+    </span>
+  );
+}
+
+const badgeFor = (label: string, openTasks: number) => (label === "Tasks" ? openTasks : 0);
+
 /** Grouped nav links; shared by the desktop sidebar and the mobile drawer. */
-function SidebarNav({ compact }: { compact: boolean }) {
+function SidebarNav({ compact, openTasks }: { compact: boolean; openTasks: number }) {
   const pathname = usePathname();
   const search = useSearchParams().toString();
   const { data: session } = useSession();
@@ -58,20 +70,22 @@ function SidebarNav({ compact }: { compact: boolean }) {
               {group.items.map((item) => {
                 const active = isNavActive(item.href, activePath, roleId);
                 const Icon = item.icon;
+                const count = badgeFor(item.label, openTasks);
+                const label = count ? `${item.label} (${count} open)` : item.label;
                 return (
                   <li key={item.href}>
-                    <SimpleTooltip label={item.label} side="right" disabled={!compact}>
+                    <SimpleTooltip label={label} side="right" disabled={!compact}>
                       <Link
                         href={item.href}
                         aria-current={active ? "page" : undefined}
-                        aria-label={compact ? item.label : undefined}
+                        aria-label={compact || count ? label : undefined}
                         onClick={() => {
                           setPendingHref(item.href);
                           startNavigation(item.href);
                         }}
                         className={cn(
                           "group flex items-center gap-3 rounded-control text-sm font-medium transition-colors",
-                          compact ? "mx-auto size-10 justify-center" : "h-10 px-3",
+                          compact ? "relative mx-auto size-10 justify-center" : "h-10 px-3",
                           active
                             ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground shadow-[inset_3px_0_0_var(--chart-1)]"
                             : "text-sidebar-foreground hover:bg-sidebar-hover hover:text-foreground",
@@ -85,6 +99,7 @@ function SidebarNav({ compact }: { compact: boolean }) {
                           )}
                         />
                         {!compact && <span className="truncate">{item.label}</span>}
+                        <CountBadge count={count} className={compact ? "absolute -right-0.5 -top-0.5" : "ml-auto"} />
                       </Link>
                     </SimpleTooltip>
                   </li>
@@ -123,7 +138,7 @@ function SidebarNav({ compact }: { compact: boolean }) {
 }
 
 /** Desktop: collapsible rail. Mobile: slide-in drawer. */
-export function Sidebar() {
+export function Sidebar({ openTasks = 0 }: { openTasks?: number }) {
   const pathname = usePathname();
   // Query too: shortcut links (Blacklist, Premium Clients) only change the search params.
   const search = useSearchParams().toString();
@@ -146,7 +161,7 @@ export function Sidebar() {
         <div className={cn("flex h-16 shrink-0 items-center", expanded ? "px-5" : "justify-center px-2")}>
           <Brand compact={!expanded} />
         </div>
-        <SidebarNav compact={!expanded} />
+        <SidebarNav compact={!expanded} openTasks={openTasks} />
       </aside>
 
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
@@ -154,7 +169,7 @@ export function Sidebar() {
           <div className="flex h-16 shrink-0 items-center px-5">
             <Brand />
           </div>
-          <SidebarNav compact={false} />
+          <SidebarNav compact={false} openTasks={openTasks} />
         </SheetContent>
       </Sheet>
     </>
@@ -171,7 +186,7 @@ function tabBarItems(roleId: number) {
 }
 
 /** Thumb-reachable tab bar for phones (same links as the sidebar). */
-export function MobileTabBar() {
+export function MobileTabBar({ openTasks = 0 }: { openTasks?: number }) {
   const pathname = usePathname();
   const { data: session } = useSession();
   const { startNavigation } = useNavigation();
@@ -187,11 +202,13 @@ export function MobileTabBar() {
       {tabBarItems(roleId).map((item) => {
         const active = isNavActive(item.href, activePath, roleId);
         const Icon = item.icon;
+        const count = badgeFor(item.label, openTasks);
         return (
           <Link
             key={item.href}
             href={item.href}
             aria-current={active ? "page" : undefined}
+            aria-label={count ? `${item.label} (${count} open)` : undefined}
             onClick={() => {
               setPendingHref(item.href);
               startNavigation(item.href);
@@ -202,7 +219,10 @@ export function MobileTabBar() {
             )}
           >
             {active && <span className="absolute top-0 h-0.5 w-8 rounded-full bg-primary" aria-hidden />}
-            <Icon size={20} className="shrink-0" />
+            <span className="relative">
+              <Icon size={20} className="shrink-0" />
+              <CountBadge count={count} className="absolute -right-2.5 -top-1.5" />
+            </span>
             <span className="max-w-full truncate px-0.5 text-[10px] leading-none tracking-tight">{item.label}</span>
           </Link>
         );
