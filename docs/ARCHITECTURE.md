@@ -231,6 +231,10 @@ Table name in the database is in brackets. Types are the Prisma types. `?` means
 | contact_person_designation, mail_id, location_coordinates, notes | String? | |
 | cr_no | String? unique | Commercial registration number |
 | cr_expiry_date | Date? | |
+| cr_established_date | Date? | Est. date from the CR (company age) |
+| cr_capital | Float? | Capital in QAR, from the CR |
+| cr_sme_class | String? | Micro / Small / Medium / Large, from the CR |
+| cr_qatari_percent | Float? | Qatari partners' total share %, from the CR |
 | assigned_salesman_id | Int to User | Owner of the client; scoping key for salesmen |
 | org_id | Int to Organization | |
 | status | String | `lead, contacted, follow_up, enquiry, onboarded, dormant, lost, blacklisted` (`types/client.ts`) |
@@ -252,7 +256,7 @@ Indexes: salesman, org, (org, status), (salesman, status), status, category, cre
 
 **ClientContact** [`client_contacts`]: `client_id`, `name`, `designation?`, `phone?`, `email?`, `created_by_id`.
 
-**ClientDocument** [`client_documents`]: `client_id`, `description`, `doc_type?` (`cr`, `computer_card`, `signatory_id` are KYC and need an expiry; `credit_agreement` is a tagged document outside KYC, expiry optional), `expiry_date?`, file columns as for company documents, `uploaded_by_id`. Uploading a CR PDF reads its text in the browser (unpdf, `lib/cr-extract.ts`) to fill in the expiry and show the CR no., trade name, established date (company age), capital, SME class and Qatari share for checking (built on the MOCI summary PDF); scans give nothing and the expiry is typed by hand.
+**ClientDocument** [`client_documents`]: `client_id`, `description`, `doc_type?` (`cr`, `computer_card`, `signatory_id` are KYC and need an expiry; `credit_agreement` is a tagged document outside KYC, expiry optional), `expiry_date?`, file columns as for company documents, `uploaded_by_id`. Uploading a CR PDF reads its text in the browser (unpdf, `lib/cr-extract.ts`) to fill in the expiry and show the CR no., trade name, established date (company age), capital, SME class and Qatari share for checking (built on the MOCI summary PDF); on upload (or a replaced CR file) the four `cr_*` profile fields above are saved on the company row (departments show their company's), only for values found; scans give nothing and the expiry is typed by hand.
 
 **ImportBatch** [`import_batches`]: one bulk client CSV import (`file_name`, `org_id/org_name`, `total_rows`, `failed_rows`, `status` `importing|completed|reversed|partially_reversed`, `created_by_*`, reversal fields). `clients.import_batch_id` points at it; reversing deletes the batch's clients that have no enquiries, orders, approvals or departments (`reverseImportBatch`).
 

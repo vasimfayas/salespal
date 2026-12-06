@@ -86,3 +86,35 @@ export async function pdfText(file: File): Promise<string | null> {
     return null;
   }
 }
+
+const SME_CLASSES = ["Micro", "Small", "Medium", "Large"];
+
+/**
+ * The client's CR fields to save from the details the browser read (JSON form field). Only valid, found values are
+ * returned, so a partial read never clears what's already saved.
+ */
+export function crProfileData(value: unknown) {
+  let d: Record<string, unknown>;
+  try {
+    d = typeof value === "string" ? JSON.parse(value) : {};
+  } catch {
+    return {};
+  }
+  if (!d || typeof d !== "object") return {};
+  const est = typeof d.established_date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d.established_date) ? new Date(`${d.established_date}T00:00:00Z`) : null;
+  const num = (v: unknown, max: number) => (typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= max ? v : null);
+  const capital = num(d.capital, 1e13);
+  const pct = num(d.qatari_percent, 100);
+  return {
+    ...(est && !Number.isNaN(est.getTime()) && { cr_established_date: est }),
+    ...(capital !== null && { cr_capital: capital }),
+    ...(typeof d.sme_class === "string" && SME_CLASSES.includes(d.sme_class) && { cr_sme_class: d.sme_class }),
+    ...(pct !== null && { cr_qatari_percent: pct }),
+  };
+}
+
+/** "6 years" / "8 months" since the established date. */
+export function companyAge(date: string | Date, now = Date.now()) {
+  const months = Math.floor((now - new Date(date).getTime()) / (30.44 * 86_400_000));
+  return months >= 12 ? `${Math.floor(months / 12)} year${months >= 24 ? "s" : ""}` : `${Math.max(0, months)} month${months === 1 ? "" : "s"}`;
+}

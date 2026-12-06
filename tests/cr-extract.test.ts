@@ -77,3 +77,16 @@ test("CR PDF: unpdf reads a text PDF and the details come out", async () => {
   assert.ok(text);
   assert.deepEqual(parseCrText(text), { ...NONE, cr_no: "123456", trade_name: "Doha Traders W.L.L", expiry_date: "2027-01-31" });
 });
+
+test("CR profile to save: valid values kept, found-nothing and bad values skipped (never wipes)", async () => {
+  const { crProfileData } = await import("../lib/cr-extract");
+  assert.deepEqual(crProfileData(JSON.stringify({ established_date: "2019-06-19", capital: 1000000, sme_class: "Small", qatari_percent: 51 })), {
+    cr_established_date: new Date("2019-06-19T00:00:00Z"),
+    cr_capital: 1000000,
+    cr_sme_class: "Small",
+    cr_qatari_percent: 51,
+  });
+  assert.deepEqual(crProfileData(JSON.stringify({ established_date: null, capital: -5, sme_class: "<b>", qatari_percent: 140 })), {});
+  assert.deepEqual(crProfileData("not json"), {});
+  assert.deepEqual(crProfileData(null), {});
+});

@@ -1,4 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { revalidateTag } from "next/cache";
+import { crProfileData } from "@/lib/cr-extract";
 import { getToken } from "next-auth/jwt";
 import { prisma } from "@/lib/prisma";
 import { getTokenUserId, hasRole } from "@/lib/scoping";
@@ -56,17 +58,27 @@ export async function POST(request: NextRequest, context: Params) {
     if (fileError) return NextResponse.json({ error: `${file.name}: ${fileError}` }, { status: 400 });
   }
 
-  const stored = [];
+  const stored: Awaited<ReturnType<typeof storeUploadedFile>>[] = [];
   try {
     for (const file of files) stored.push(await storeUploadedFile(`clients/${client.documentOwnerId}`, file));
-    const docs = await prisma.$transaction(
-      stored.map((s) =>
-        prisma.clientDocument.create({
-          data: { client_id: client.documentOwnerId, description: description.slice(0, 200), doc_type: docType, expiry_date: expiry, uploaded_by_id: getTokenUserId(token), ...s },
-          include: { uploadedBy: { select: { name: true } } },
-        }),
-      ),
-    );
+    // A CR upload also saves the details read from it on the company (department rows show their company's).
+    const crData = docType === "cr" ? crProfileData(form.get("cr_details")) : {};
+    const docs = await prisma.$transaction(async (tx) => {
+      const created = [];
+      for (const s of stored) {
+        created.push(
+          await tx.clientDocument.create({
+            data: { client_id: client.documentOwnerId, description: description.slice(0, 200), doc_type: docType, expiry_date: expiry, uploaded_by_id: getTokenUserId(token), ...s },
+            include: { uploadedBy: { select: { name: true } } },
+          }),
+        );
+      }
+      if (Object.keys(crData).length) await tx.client.update({ where: { id: client.documentOwnerId }, data: crData });
+      return created;
+    });
+    if (Object.keys(crData).length) {
+      for (const tag of ["salesman-clients", "admin-clients"]) revalidateTag(tag, { expire: 0 });
+    }
     return NextResponse.json({ documents: docs.map(serializeClientDocument) }, { status: 201 });
   } catch {
     await Promise.all(stored.map((s) => removeDocumentFile(s.file_path)));

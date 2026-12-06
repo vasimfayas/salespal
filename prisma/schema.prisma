@@ -226,6 +226,11 @@ model Client {
   mail_id                      String?
   cr_no                        String?             @unique
   cr_expiry_date               DateTime?           @db.Date
+  /// From the CR (read when a CR PDF is uploaded): Est. date (company age), capital in QAR, SME class, Qatari partners' share %.
+  cr_established_date          DateTime?           @db.Date
+  cr_capital                   Float?
+  cr_sme_class                 String?
+  cr_qatari_percent            Float?
   contact_person_designation   String?
   assigned_salesman_id         Int
   org_id                       Int

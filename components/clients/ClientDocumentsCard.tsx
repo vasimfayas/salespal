@@ -11,7 +11,7 @@ import { cn, formatDate } from "@/lib/utils";
 import { COMPANY_DOCUMENT_ACCEPT, COMPANY_DOCUMENT_MAX_BYTES, documentExpiryState, formatFileSize } from "@/types/company";
 import { CLIENT_DOC_TYPES, KYC_DOC_TYPES, isKycDocType, kycStatus, type ClientDocType, type ClientDocumentItem, type KycDocType } from "@/types/client";
 import { isOwnerRole } from "@/lib/roles";
-import { parseCrText, pdfText, type CrDetails } from "@/lib/cr-extract";
+import { companyAge, parseCrText, pdfText, type CrDetails } from "@/lib/cr-extract";
 
 const MAX_FILES = 10;
 const fileUrl = (clientId: number, docId: number, download = false) => `/api/clients/${clientId}/documents/${docId}${download ? "?download=1" : ""}`;
@@ -249,6 +249,7 @@ function DocumentDialog({ state, clientId, onClose, onSaved }: { state: DialogSt
     form.set("doc_type", docType);
     form.set("expiry_date", expiry);
     for (const f of files) form.append("file", f);
+    if (docType === "cr" && cr && cr !== "reading" && cr.details) form.set("cr_details", JSON.stringify(cr.details));
     try {
       const res = await fetch(editing ? fileUrl(clientId, editing.id) : `/api/clients/${clientId}/documents`, { method: editing ? "PATCH" : "POST", body: form });
       const body = await res.json().catch(() => ({}));
@@ -340,7 +341,7 @@ function DocumentDialog({ state, clientId, onClose, onSaved }: { state: DialogSt
             </DialogBody>
             <DialogFooter>
               <Button type="button" variant="secondary" onClick={onClose} disabled={saving}>Cancel</Button>
-              <Button type="submit" loading={saving}>
+              <Button type="submit" loading={saving} disabled={cr === "reading"}>
                 {editing ? "Save changes" : files.length > 1 ? `Upload ${files.length} files` : "Upload"}
               </Button>
             </DialogFooter>
@@ -349,12 +350,6 @@ function DocumentDialog({ state, clientId, onClose, onSaved }: { state: DialogSt
       )}
     </Dialog>
   );
-}
-
-/** "6 years" / "8 months" since the established date. */
-function companyAge(iso: string) {
-  const months = Math.floor((Date.now() - Date.parse(iso)) / (30.44 * 86_400_000));
-  return months >= 12 ? `${Math.floor(months / 12)} year${months >= 24 ? "s" : ""}` : `${Math.max(0, months)} month${months === 1 ? "" : "s"}`;
 }
 
 function CrReadNote({ cr }: { cr: { file: File; details: CrDetails | null } | "reading" }) {
@@ -366,7 +361,7 @@ function CrReadNote({ cr }: { cr: { file: File; details: CrDetails | null } | "r
   }
   return (
     <div aria-live="polite" className="rounded-control border border-info/30 bg-info-soft px-3 py-2 text-xs text-info-foreground">
-      <p className="font-medium">Read from {cr.file.name}. Check before saving:</p>
+      <p className="font-medium">Read from {cr.file.name}. Saved on the client with the upload:</p>
       <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
         <dt>CR no.</dt>
         <dd className="font-mono">{d.cr_no ?? "Not found"}</dd>

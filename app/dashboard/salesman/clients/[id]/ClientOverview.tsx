@@ -29,7 +29,26 @@ import { buttonVariants } from "@/components/ui/Button";
 import { taskActions } from "@/types/task";
 import { PremiumBadge, PremiumToggle } from "@/components/clients/ClientCategory";
 import { DepartmentTag } from "@/components/clients/DepartmentTag";
+import { companyAge } from "@/lib/cr-extract";
 // Definition of types
+type CrProfile = { cr_established_date?: Date | string | null; cr_capital?: number | null; cr_sme_class?: string | null; cr_qatari_percent?: number | null };
+
+/** Established date (with company age), capital, SME class and Qatari share, read from the CR when it's uploaded. */
+function CrProfileFields({ cr }: { cr: CrProfile }) {
+  const fields: [string, string][] = [
+    ["Established", cr.cr_established_date ? `${formatDate(cr.cr_established_date)} · ${companyAge(cr.cr_established_date)}` : "-"],
+    ["Capital", cr.cr_capital != null ? `QAR ${cr.cr_capital.toLocaleString("en")}` : "-"],
+    ["SME class", cr.cr_sme_class || "-"],
+    ["Qatari share", cr.cr_qatari_percent != null ? `${cr.cr_qatari_percent}%` : "-"],
+  ];
+  return fields.map(([label, value]) => (
+    <div key={label}>
+      <span className="text-xs font-semibold text-muted-foreground/80 block mb-1">{label}</span>
+      <span className="text-sm font-semibold text-foreground">{value}</span>
+    </div>
+  ));
+}
+
 type Client = {
   id: number;
   name: string;
@@ -39,6 +58,12 @@ type Client = {
   contact_person_designation?: string | null;
   cr_no: string | null;
   cr_expiry_date: Date | string | null;
+  cr_established_date?: Date | string | null;
+  cr_capital?: number | null;
+  cr_sme_class?: string | null;
+  cr_qatari_percent?: number | null;
+  /** The company a department belongs to: its CR details show on the department. */
+  parent?: CrProfile | null;
   mail_id: string | null;
   location_coordinates: string | null;
   status: string;
@@ -481,6 +506,7 @@ export function ClientOverview({ client: initialClient, initialTasks, backLink, 
                   {client.cr_expiry_date && new Date(client.cr_expiry_date) < new Date() && " (expired)"}
                 </span>
               </div>
+              <CrProfileFields cr={client.parent ?? client} />
               <div>
                 <span className="text-xs font-semibold text-muted-foreground/80 block mb-1">
                   Salesman

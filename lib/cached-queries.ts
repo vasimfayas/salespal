@@ -72,7 +72,7 @@ export const getCachedClientDetail = unstable_cache(
           },
           organization: true,
           assignedSalesman: { select: { name: true } },
-          parent: { select: { cr_no: true, cr_expiry_date: true } },
+          parent: { select: { cr_no: true, cr_expiry_date: true, cr_established_date: true, cr_capital: true, cr_sme_class: true, cr_qatari_percent: true } },
         },
       }),
       prisma.task.findMany({

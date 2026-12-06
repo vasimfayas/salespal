@@ -1,3 +1,5 @@
+import { revalidateTag } from "next/cache";
+import { crProfileData } from "@/lib/cr-extract";
 import { NextResponse, type NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
 import { prisma } from "@/lib/prisma";
@@ -70,16 +72,23 @@ export async function PATCH(request: NextRequest, context: Params) {
   }
 
   try {
-    const updated = await prisma.clientDocument.update({
-      where: { id: doc.id },
-      data: {
-        description: description.slice(0, 200),
-        doc_type: docType,
-        expiry_date: expiry,
-        ...(stored ? { ...stored, uploaded_by_id: getTokenUserId(token) } : {}),
-      },
-      include: { uploadedBy: { select: { name: true } } },
-    });
+    // A replaced CR file also saves the details read from it on the client the document belongs to.
+    const crData = stored && docType === "cr" ? crProfileData(form.get("cr_details")) : {};
+    const saveCr = Object.keys(crData).length > 0;
+    const [updated] = await prisma.$transaction([
+      prisma.clientDocument.update({
+        where: { id: doc.id },
+        data: {
+          description: description.slice(0, 200),
+          doc_type: docType,
+          expiry_date: expiry,
+          ...(stored ? { ...stored, uploaded_by_id: getTokenUserId(token) } : {}),
+        },
+        include: { uploadedBy: { select: { name: true } } },
+      }),
+      ...(saveCr ? [prisma.client.update({ where: { id: doc.client_id }, data: crData })] : []),
+    ]);
+    if (saveCr) for (const tag of ["salesman-clients", "admin-clients"]) revalidateTag(tag, { expire: 0 });
     if (stored) await removeDocumentFile(doc.file_path);
     return NextResponse.json({ document: serializeClientDocument(updated) });
   } catch {
