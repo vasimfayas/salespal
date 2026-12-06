@@ -18,6 +18,7 @@ import { cargoTotals, packageCount, packageTypeLabel, fromKg, dimensionUnitLabel
 import { PremiumBadge } from "@/components/clients/ClientCategory";
 import { ApprovalChip, DetailsPendingChip } from "@/components/enquiries/ApprovalChip";
 import { CopyRefButton } from "@/components/enquiries/CopyRefButton";
+import { groupOptions, optionTitle } from "@/lib/quote-option-groups";
 function Field({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
   return (
     <div className={cn("min-w-0", className)}>
@@ -225,6 +226,34 @@ export function EnquiryDetailSheet({
                         </tr>
                       </tfoot>
                     </table>
+                  </div>
+                )}
+                {e.quote_options.length > 0 && (
+                  <div className="rounded-control border border-border">
+                    <p className="border-b border-border px-3 py-1.5 text-xs text-muted-foreground">
+                      Saved options ({e.quote_options.length}){!e.selected_quote_option_id && " · none used yet"}
+                    </p>
+                    <ul className="divide-y divide-border text-sm">
+                      {groupOptions(e.quote_options, []).flatMap((g) =>
+                        g.options.map((o) => (
+                          <li key={o.id} className="flex items-start justify-between gap-3 px-3 py-2">
+                            <span className="min-w-0">
+                              <span className="font-medium text-foreground">{optionTitle(o)}</span>
+                              <span className="ml-2 text-[11px] font-semibold uppercase text-muted-foreground">{o.mode ?? e.mode}</span>
+                              {o.id === e.selected_quote_option_id && <span className="ml-2 text-xs text-success-foreground">In use</span>}
+                            </span>
+                            <span className="shrink-0 text-right tabular-nums">
+                              <span className="block text-foreground">
+                                {formatAmount(o.selling)} {o.currency}
+                              </span>
+                              <span className="block text-xs text-muted-foreground">
+                                Cost {formatAmount(o.cost)} · Profit {formatAmount(o.selling - o.cost)}
+                              </span>
+                            </span>
+                          </li>
+                        )),
+                      )}
+                    </ul>
                   </div>
                 )}
                 <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
