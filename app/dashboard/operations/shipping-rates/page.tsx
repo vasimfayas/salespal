@@ -1,3 +1,4 @@
+import { requirePermission } from "@/lib/access";
 import { Suspense } from "react";
 import { getShippingRates } from "@/lib/cached-queries";
 import { getExchangeRates } from "@/lib/exchange-rates";
@@ -6,7 +7,8 @@ import { ShippingRateTable } from "@/components/shipping-rates/ShippingRateTable
 import { Skeleton } from "@/components/ui/Skeleton";
 
 /** Rate finder + directory for operations to price enquiries (read-only). */
-export default function OperationsShippingRatesPage() {
+export default async function OperationsShippingRatesPage() {
+  await requirePermission("rates.view");
   return (
     <>
       <PageHeader title="Shipping Rates" subtitle="Find contract rates by lane, carrier and container to price enquiries." />

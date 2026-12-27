@@ -1,3 +1,4 @@
+import type { PermissionKey } from "@/lib/permissions";
 import type { LucideIcon } from "lucide-react";
 import {
   Ban,
@@ -7,6 +8,7 @@ import {
   ClipboardList,
   Globe,
   Settings2,
+  ShieldCheck,
   Landmark,
   LayoutDashboard,
   LayoutGrid,
@@ -46,6 +48,7 @@ const ICONS: Record<string, LucideIcon> = {
   Accounts: Landmark,
   Approvals: ClipboardCheck,
   "Control Panel": Settings2,
+  "Roles & Permissions": ShieldCheck,
 };
 
 const GROUPS: Record<string, string> = {
@@ -70,6 +73,7 @@ const GROUPS: Record<string, string> = {
   Accounts: "Reports",
   Approvals: "Operations",
   "Control Panel": "Administration",
+  "Roles & Permissions": "Administration",
 };
 
 export type NavItem = { label: string; href: string; icon: LucideIcon };
@@ -84,14 +88,34 @@ export const ROLE_LABELS: Record<number, string> = {
   6: "Super Admin",
 };
 
-export function getNavItems(roleId: number): NavItem[] {
-  return (navConfig[roleId] ?? []).map((link) => ({ ...link, icon: ICONS[link.label] ?? LayoutDashboard }));
+/** Menu links that need a permission; the rest show for everyone with the role. */
+const LINK_PERMISSION: Record<string, PermissionKey> = {
+  Companies: "companies.manage",
+  Users: "users.manage",
+  Clients: "clients.view",
+  "My Clients": "clients.view",
+  "Premium Clients": "clients.view",
+  Blacklist: "clients.view",
+  Enquiries: "enquiries.view",
+  Orders: "orders.view",
+  "Shipping Rates": "rates.view",
+  Agents: "agents.view",
+  Locations: "locations.manage",
+  "Email templates": "templates.manage",
+  Reports: "reports.view",
+};
+
+/** The role's links; with `permissions`, only the ones the user may open. */
+export function getNavItems(roleId: number, permissions?: readonly PermissionKey[]): NavItem[] {
+  return (navConfig[roleId] ?? [])
+    .filter((link) => !permissions || !LINK_PERMISSION[link.label] || permissions.includes(LINK_PERMISSION[link.label]))
+    .map((link) => ({ ...link, icon: ICONS[link.label] ?? LayoutDashboard }));
 }
 
 /** Groups links in nav-config order; a group appears where its first link does. */
-export function getNavGroups(roleId: number): NavGroup[] {
+export function getNavGroups(roleId: number, permissions?: readonly PermissionKey[]): NavGroup[] {
   const groups: NavGroup[] = [];
-  for (const item of getNavItems(roleId)) {
+  for (const item of getNavItems(roleId, permissions)) {
     const label = GROUPS[item.label] ?? "General";
     const group = groups.find((g) => g.label === label);
     if (group) group.items.push(item);

@@ -1,5 +1,7 @@
 "use client";
 
+import { usePermissions } from "@/components/access/PermissionsProvider";
+import type { PermissionKey } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -69,6 +71,15 @@ const META: Record<Action, { label: string; icon: typeof Tag }> = {
   lose: { label: "Mark lost", icon: XCircle },
 };
 
+const ACTION_PERMISSION: Record<Action, PermissionKey> = {
+  send_agent: "enquiries.send_agent",
+  quote: "enquiries.quote",
+  requote: "enquiries.quote",
+  send_quote: "enquiries.send_client",
+  confirm: "enquiries.edit",
+  lose: "enquiries.edit",
+};
+
 /**
  * Enquiry stage buttons + their dialogs.
  * `only` limits the buttons (e.g. just the primary action in a table row).
@@ -88,13 +99,14 @@ export function EnquiryStageActions({
   onBeforeOpen?: () => void;
 }) {
   const router = useRouter();
+  const permissions = usePermissions();
   const [open, setOpen] = useState<Action | null>(null);
   // Confirming waits for a manager's approval of the quote (pending), or a requote after a rejection.
   const blocked = enquiry.approval_required && (enquiry.approval_status === "pending" || enquiry.approval_status === "rejected");
   // A quick enquiry can be quoted; ordering and agents wait for its full details.
   const actions = availableActions(enquiry.status).filter(
     // "Send to client" needs saved options to offer.
-    (a) => (!only || only.includes(a)) && !(a === "confirm" && blocked) && !(enquiry.details_pending && blockedByPendingDetails(a)) && !(a === "send_quote" && !enquiry.quote_options.length),
+    (a) => permissions.includes(ACTION_PERMISSION[a]) && (!only || only.includes(a)) && !(a === "confirm" && blocked) && !(enquiry.details_pending && blockedByPendingDetails(a)) && !(a === "send_quote" && !enquiry.quote_options.length),
   );
   if (actions.length === 0) return null;
 

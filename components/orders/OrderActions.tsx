@@ -1,5 +1,6 @@
 "use client";
 
+import { useCan } from "@/components/access/PermissionsProvider";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Ban, CheckCircle2, ClipboardEdit, RotateCcw, Truck } from "lucide-react";
@@ -10,8 +11,7 @@ import { LostReasonDialog } from "@/components/shared/LostReasonDialog";
 import { formatAmount, formatDate } from "@/lib/utils";
 import type { OrderListItem } from "@/types/order";
 
-/** "admin" = super admin: every accounts and manager action. */
-/** "admin" is the super admin (every action); "owner" gets the accounts actions only (the server refuses it payments and revisions). */
+/** Whose orders page this is; what they can do comes from their permissions. */
 export type OrderRole = "salesman" | "manager" | "accountant" | "admin" | "owner";
 
 const OPEN = ["transit", "delivered"];
@@ -23,21 +23,18 @@ async function postJson(url: string, body: unknown, method = "POST") {
   return data;
 }
 
-/**
- * Role-aware order buttons (rules enforced again on the server, lib/enquiry-flow.ts):
- *   accounts: Add details · Mark delivered · Mark completed · Cancel
- *   manager:  Request revision · Cancel
- *   salesman: Request revision
- *   owner:    accounts actions (no payments, no revision)
- */
-export function OrderActions({ order, role, onDone, size = "sm" }: { order: OrderListItem; role: OrderRole; onDone: (message: string) => void; size?: "sm" | "md" }) {
+/** Order buttons the user has permission for (checked again on the server, lib/enquiry-flow.ts). */
+export function OrderActions({ order, onDone, size = "sm" }: { order: OrderListItem; onDone: (message: string) => void; size?: "sm" | "md" }) {
   const router = useRouter();
   const [dialog, setDialog] = useState<"details" | "revision" | "cancel" | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const canDetails = useCan("orders.details");
+  const canDeliver = useCan("orders.deliver");
+  const canRevise = useCan("orders.revision");
+  const canCancel = useCan("orders.cancel");
   const isOpen = OPEN.includes(order.status);
   if (!isOpen) return null;
 
-  const accounts = role === "accountant" || role === "admin" || role === "owner";
   const hasDetails = !!order.job_no && !!order.invoice_date;
   const fullyPaid = order.balance <= 0.005;
 
@@ -56,12 +53,12 @@ export function OrderActions({ order, role, onDone, size = "sm" }: { order: Orde
 
   return (
     <div className="flex flex-wrap justify-end gap-1.5">
-      {accounts && (
+      {canDetails && (
         <Button size={size} variant={hasDetails ? "secondary" : "primary"} onClick={() => setDialog("details")}>
           <ClipboardEdit /> Add details
         </Button>
       )}
-      {accounts && order.status === "transit" && (
+      {canDeliver && order.status === "transit" && (
         <Button
           size={size}
           variant="secondary"
@@ -73,7 +70,7 @@ export function OrderActions({ order, role, onDone, size = "sm" }: { order: Orde
           <Truck /> Mark delivered
         </Button>
       )}
-      {accounts && order.status === "delivered" && (
+      {canDeliver && order.status === "delivered" && (
         <Button
           size={size}
           disabled={!fullyPaid}
@@ -84,12 +81,12 @@ export function OrderActions({ order, role, onDone, size = "sm" }: { order: Orde
           <CheckCircle2 /> Mark completed
         </Button>
       )}
-      {(role === "salesman" || role === "manager" || role === "admin") && (
+      {canRevise && (
         <Button size={size} variant="secondary" onClick={() => setDialog("revision")}>
           <RotateCcw /> Request revision
         </Button>
       )}
-      {(role === "manager" || accounts) && (
+      {canCancel && (
         <Button size={size} variant="ghost" className="text-danger-foreground hover:bg-danger-soft hover:text-danger-foreground" onClick={() => setDialog("cancel")}>
           <Ban /> Cancel
         </Button>
@@ -121,7 +118,7 @@ export function OrderActions({ order, role, onDone, size = "sm" }: { order: Orde
           router.refresh();
         }}
       />
-      {accounts && (
+      {canDetails && (
         <OrderDetailsDialog
           order={order}
           open={dialog === "details"}

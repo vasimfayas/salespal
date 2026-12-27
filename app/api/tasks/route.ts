@@ -1,3 +1,4 @@
+import { can } from "@/lib/access";
 import { NextResponse, type NextRequest } from "next/server";
 import { revalidateTag } from "next/cache";
 import { getToken } from "next-auth/jwt";
@@ -24,7 +25,7 @@ export async function POST(request: NextRequest) {
   // Record-linked task types are for the roles that work with clients; everyone else only gets to-dos.
   const requested = taskCategories.includes(body.category) ? (body.category as TaskCategory) : null;
   const category = hasRole(token, [1, 2, 3]) ? requested : TODO_CATEGORY;
-  const canAssign = hasRole(token, [1, 2]) && category !== TODO_CATEGORY;
+  const canAssign = (await can(token, "tasks.assign")) && category !== TODO_CATEGORY;
   const assignedToId = canAssign && body.assigned_to_id ? Number(body.assigned_to_id) : Number(token.id);
   if (!Number.isInteger(assignedToId)) return NextResponse.json({ error: "Select who the task is for" }, { status: 400 });
 

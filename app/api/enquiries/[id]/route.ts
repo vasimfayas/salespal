@@ -1,8 +1,9 @@
+import { can } from "@/lib/access";
 import { NextResponse, type NextRequest } from "next/server";
 import { Prisma } from "@prisma/client";
 import { getToken } from "next-auth/jwt";
 import { prisma } from "@/lib/prisma";
-import { getTokenUserId, hasRole } from "@/lib/scoping";
+import { getTokenUserId } from "@/lib/scoping";
 import { enquiryScopeWhere, revalidateEnquiryPages } from "@/lib/enquiries";
 import { modeLeftBehind, readModeOption, sortModes, modeOptionData } from "@/lib/enquiry-modes";
 import { titleCase } from "@/lib/utils";
@@ -18,7 +19,7 @@ import { readContainers } from "@/types/enquiry";
 export async function PATCH(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
   if (!token) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (!hasRole(token, [1, 2, 3])) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!(await can(token, "enquiries.edit"))) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   const { id } = await context.params;
   const enquiry = await prisma.enquiry.findFirst({ where: { AND: [{ id: Number(id) }, await enquiryScopeWhere(token)] } });

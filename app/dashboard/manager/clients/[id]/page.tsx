@@ -1,3 +1,4 @@
+import { requirePermission } from "@/lib/access";
 import { Suspense } from "react";
 import { getSalesPalSession } from "@/lib/auth";
 import { getActingUserIds, getManagerSalesmanIds } from "@/lib/scoping";
@@ -25,6 +26,7 @@ export default async function ManagerClientDetailPage({
   params: Promise<{ id: string }>;
   searchParams: SearchParams;
 }) {
+  await requirePermission("clients.view");
   return (
     <Suspense fallback={<ClientOverviewLoading />}>
       <ClientDetailContent params={params} searchParams={searchParams} />

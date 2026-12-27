@@ -1,17 +1,19 @@
+import { requirePermission } from "@/lib/access";
 import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { EmailTemplatesClient } from "@/components/email/EmailTemplatesClient";
 import { getSalesPalSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { EMAIL_TEMPLATE_KEYS } from "@/lib/email-templates";
-import { EMAIL_TEMPLATE_EDITOR_ROLES, getEmailTemplate } from "@/lib/email-templates-db";
+import { getEmailTemplate } from "@/lib/email-templates-db";
 import { companyLogoUrl } from "@/types/company";
 import { param, type SearchParams } from "@/lib/list-params";
 
 /** Owner / super admin: each company's wording for the emails the system sends. */
 export default async function EmailTemplatesPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  await requirePermission("templates.manage");
   const session = await getSalesPalSession();
-  if (!session || !EMAIL_TEMPLATE_EDITOR_ROLES.includes(session.user.role_id)) redirect("/dashboard/admin");
+  if (!session) redirect("/dashboard/admin");
 
   const orgParam = param(await searchParams, "org");
   const companies = await prisma.organization.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, logo_path: true } });

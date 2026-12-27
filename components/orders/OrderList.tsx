@@ -1,5 +1,6 @@
 "use client";
 
+import { useCan } from "@/components/access/PermissionsProvider";
 import { Fragment, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -81,7 +82,8 @@ export function OrderList({ data, role, detailBasePath }: OrderListProps) {
   // Accountants, and salesmen on orders converted from their own enquiries (the server re-checks ownership).
   // The owner's pages live under /dashboard/admin.
   const pageRole = role === "owner" ? "admin" : role;
-  const canRecordPayment = (order: OrderListItem) => role === "accountant" || role === "admin" || (role === "salesman" && !!order.enquiry_id);
+  const canPay = useCan("orders.payments");
+  const canRecordPayment = (order: OrderListItem) => canPay && (role !== "salesman" || !!order.enquiry_id);
   const filteredOrders = data.rows as OrderListItem[];
   const sheetOrder = filteredOrders.find((o) => o.id === sheetId) ?? null;
   const totals = data.totals;
@@ -310,7 +312,7 @@ export function OrderList({ data, role, detailBasePath }: OrderListProps) {
                     </td>
                     <td className="px-3 py-3">
                       <div className="flex flex-col items-end gap-1.5">
-                        <OrderActions order={order} role={role} onDone={flash} />
+                        <OrderActions order={order} onDone={flash} />
                         {canRecordPayment(order) && (order.status === "transit" || order.status === "delivered") && order.balance > 0 && (
                           <button
                             type="button"
@@ -464,7 +466,7 @@ export function OrderList({ data, role, detailBasePath }: OrderListProps) {
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <OrderActions order={sheetOrder} role={role} onDone={flash} />
+                  <OrderActions order={sheetOrder} onDone={flash} />
                   {canRecordPayment(sheetOrder) && (sheetOrder.status === "transit" || sheetOrder.status === "delivered") && sheetOrder.balance > 0 && (
                     <button
                       type="button"

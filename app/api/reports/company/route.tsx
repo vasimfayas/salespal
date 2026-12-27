@@ -1,8 +1,8 @@
+import { can } from "@/lib/access";
 import { NextResponse } from "next/server";
 import { getSalesPalSession } from "@/lib/auth";
 import { parseRange } from "@/lib/company-report";
 import { buildCompanyReportPdf, canReportOn } from "@/lib/report-pdf";
-import { isOwnerRole } from "@/lib/roles";
 
 export const runtime = "nodejs";
 
@@ -11,7 +11,7 @@ export async function GET(request: Request) {
   const session = await getSalesPalSession();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { id, role_id } = session.user;
-  if (!isOwnerRole(role_id) && role_id !== 2) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!(await can(session.user, "reports.view"))) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   const params = new URL(request.url).searchParams;
   const orgId = Number(params.get("org"));

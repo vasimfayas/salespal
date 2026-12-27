@@ -1,13 +1,13 @@
+import { can } from "@/lib/access";
 import { NextResponse, type NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
 import { prisma } from "@/lib/prisma";
-import { hasRole } from "@/lib/scoping";
 
 /** Starts a bulk import: the clients created under the returned id can be reversed from the Control Panel. */
 export async function POST(request: NextRequest) {
   const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
   if (!token) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (!hasRole(token, [1, 2, 3])) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!(await can(token, "clients.import"))) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   const body = await request.json().catch(() => ({}));
   const orgId = Number(body.org_id) || null;

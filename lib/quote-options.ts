@@ -1,7 +1,7 @@
+import { can } from "@/lib/access";
 import type { NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
 import { prisma } from "@/lib/prisma";
-import { hasRole } from "@/lib/scoping";
 import { enquiryScopeWhere } from "@/lib/enquiries";
 import { parseFx, parseQuoteLines, quoteTotals } from "@/lib/quote-lines";
 import { agentForOrgWhere } from "@/lib/agents";
@@ -17,7 +17,7 @@ const OPEN = ["inquiry_received", "with_agent", "quoted", "revision_requested"];
 export async function quoteOptionAccess(request: NextRequest, enquiryId: number) {
   const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
   if (!token) return { error: "Unauthorized", status: 401 } as const;
-  if (!hasRole(token, [1, 2, 3, 5])) return { error: "Forbidden", status: 403 } as const;
+  if (!(await can(token, "enquiries.quote"))) return { error: "Forbidden", status: 403 } as const;
   const enquiry = await prisma.enquiry.findFirst({
     where: { AND: [{ id: enquiryId }, await enquiryScopeWhere(token)] },
     select: { id: true, org_id: true, mode: true, status: true, selected_quote_option_id: true, modeOptions: { select: { mode: true } } },

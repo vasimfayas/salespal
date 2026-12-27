@@ -14,7 +14,7 @@ export default async function AdminShippingRatesPage() {
   return (
     <>
       <PageHeader title="Shipping Rates" subtitle="Find, add, update and delete contract rates." />
-      <ShippingRateTable initialRates={rates} fx={fx} editable />
+      <ShippingRateTable initialRates={rates} fx={fx} />
     </>
   );
 }

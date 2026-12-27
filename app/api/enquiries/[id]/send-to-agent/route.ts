@@ -1,7 +1,8 @@
+import { can } from "@/lib/access";
 import { NextResponse, type NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
 import { prisma } from "@/lib/prisma";
-import { getTokenUserId, hasRole } from "@/lib/scoping";
+import { getTokenUserId } from "@/lib/scoping";
 import { enquiryScopeWhere, revalidateEnquiryPages } from "@/lib/enquiries";
 import { agentEnquirySelect, agentQuotePath, agentQuoteUrl, newAgentToken, sendAgentRequestEmail } from "@/lib/enquiry-agent";
 import { getEmailTemplate } from "@/lib/email-templates-db";
@@ -25,7 +26,7 @@ const MAX_AGENTS = 25;
 export async function POST(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
   if (!token) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (!hasRole(token, [1, 2, 3])) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!(await can(token, "enquiries.send_agent"))) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   const body = await request.json().catch(() => ({}));
   const ids = [...new Set((Array.isArray(body.agent_ids) ? body.agent_ids : [body.agent_id]).map(Number).filter((n: number) => Number.isInteger(n) && n > 0))] as number[];

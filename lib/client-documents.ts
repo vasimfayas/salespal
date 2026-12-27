@@ -7,7 +7,6 @@ import { isOwnerRole } from "@/lib/roles";
  * Client attachments. Anyone who can see the client can view its documents;
  * salesmen, managers and the owner can add / edit them; the uploader, managers and the owner can delete.
  */
-export const CLIENT_DOCUMENT_EDITOR_ROLES = [1, 2, 3];
 export const MAX_CLIENT_DOCUMENTS_PER_UPLOAD = 10;
 
 /**

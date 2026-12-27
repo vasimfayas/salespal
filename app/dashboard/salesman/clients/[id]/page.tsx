@@ -1,3 +1,4 @@
+import { requirePermission } from "@/lib/access";
 import { Suspense } from "react";
 import { getSalesPalSession } from "@/lib/auth";
 import { getCachedClientDetail } from "@/lib/cached-queries";
@@ -23,6 +24,7 @@ export default async function ClientDetailPage({
   params: Promise<{ id: string }>;
   searchParams: SearchParams;
 }) {
+  await requirePermission("clients.view");
   return (
     <Suspense fallback={<ClientOverviewLoading />}>
       <ClientDetailContent params={params} searchParams={searchParams} />

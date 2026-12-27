@@ -1,8 +1,8 @@
+import { can } from "@/lib/access";
 import { NextResponse, type NextRequest } from "next/server";
 import { revalidateTag } from "next/cache";
 import { getToken } from "next-auth/jwt";
 import { prisma } from "@/lib/prisma";
-import { hasRole } from "@/lib/scoping";
 import { parseDateOnly } from "@/lib/salesman-targets";
 import { orderModes } from "@/types/order";
 import { containerTypesByMode, currencyTypes, DEFAULT_CURRENCY } from "@/types/shipping-rate";
@@ -12,7 +12,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
   const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
   if (!token) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   // Accounts and managers update rates; only accounts delete them (DELETE below).
-  if (!hasRole(token, [2, 4])) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!(await can(token, "rates.edit"))) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   const { id } = await context.params;
   const existing = await prisma.shippingRate.findUnique({ where: { id: Number(id) } });
@@ -59,7 +59,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
 export async function DELETE(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
   if (!token) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (!hasRole(token, 4)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!(await can(token, "rates.delete"))) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   const { id } = await context.params;
   const existing = await prisma.shippingRate.findUnique({ where: { id: Number(id) } });

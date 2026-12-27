@@ -1,9 +1,10 @@
+import { can } from "@/lib/access";
 import { NextResponse, type NextRequest } from "next/server";
 import { revalidateTag } from "next/cache";
 import { getToken } from "next-auth/jwt";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { clientScopeWhere, hasRole } from "@/lib/scoping";
+import { clientScopeWhere } from "@/lib/scoping";
 import { clientCategoryLabels, isClientCategory, type ClientCategory } from "@/types/client";
 import { departmentTaken, normalizeCrNo, parseCrExpiryDate } from "@/lib/client-fields";
 import { applyClientStatus, isClientStatus, statusChangeError } from "@/lib/client-status-flow";
@@ -14,6 +15,7 @@ import { cleanText, contactRequiredMessage, missingContactFields, statusRequires
 export async function GET(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
   if (!token) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!(await can(token, "clients.view"))) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   const { id } = await context.params;
   const client = await prisma.client.findFirst({
@@ -42,6 +44,10 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
   const scoped = await prisma.client.findFirst({ where: { AND: [{ id: Number(id) }, await clientScopeWhere(token)] } });
   if (!scoped) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
+  // A category-only change needs just the category permission (checked below).
+  const categoryOnly = body.category !== undefined && Object.keys(body).length === 1;
+  if (!categoryOnly && !(await can(token, "clients.edit"))) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+
   const crNo = normalizeCrNo(body.cr_no);
   const crExpiry = parseCrExpiryDate(body.cr_expiry_date);
   if ((body.cr_no !== undefined && crNo === undefined) || !crExpiry.valid) {
@@ -66,7 +72,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
   // Category (Standard / Premium): owners and managers only.
   if (body.category !== undefined) {
     if (!isClientCategory(body.category)) return NextResponse.json({ error: "Invalid client category" }, { status: 400 });
-    if (!hasRole(token, [1, 2])) return NextResponse.json({ error: "Only managers can change a client's category" }, { status: 403 });
+    if (!(await can(token, "clients.category"))) return NextResponse.json({ error: "Only managers can change a client's category" }, { status: 403 });
   }
 
   if (body.status !== undefined) {
@@ -131,7 +137,6 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
       });
 
       // A category-only change gets its own log line instead of "Client details updated".
-      const categoryOnly = body.category !== undefined && Object.keys(body).length === 1;
       if (body.category !== undefined && body.category !== scoped.category) {
         await tx.clientLog.create({
           data: { client_id: updatedClient.id, action: `Marked as ${clientCategoryLabels[body.category as ClientCategory]} customer`, done_by: Number(token.id) },

@@ -1,5 +1,6 @@
 "use server";
 
+import { can } from "@/lib/access";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath, revalidateTag } from "next/cache";
 import bcrypt from "bcryptjs";
@@ -7,11 +8,10 @@ import { newTempPassword } from "@/lib/passwords";
 import { getSalesPalSession } from "@/lib/auth";
 import { getManagerOrgIds } from "@/lib/scoping";
 import { revalidateTeamViews, setSalesmanCompanies, TeamAssignmentError } from "@/lib/team-assignments";
-import { isOwnerRole } from "@/lib/roles";
 
 async function verifyManager() {
   const session = await getSalesPalSession();
-  if (!session || (session.user.role_id !== 2 && !isOwnerRole(session.user.role_id))) {
+  if (!session || !(await can(session.user, "team.manage"))) {
     throw new Error("Unauthorized");
   }
   return Number(session.user.id);

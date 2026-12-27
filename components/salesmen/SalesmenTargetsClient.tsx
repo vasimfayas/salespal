@@ -1,5 +1,6 @@
 "use client";
 
+import { useCan } from "@/components/access/PermissionsProvider";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -88,7 +89,7 @@ const currentMonth = () => new Date().toISOString().slice(0, 7);
 
 export function SalesmenTargetsClient({
   salesmen: allSalesmen,
-  canAssign,
+  canAssign: assignHere,
   performance,
   salesmanHref,
   renderActions,
@@ -101,6 +102,7 @@ export function SalesmenTargetsClient({
   /** Extra per-row actions, rendered after Set target / History. */
   renderActions?: (row: SalesmanTargetRow) => React.ReactNode;
 }) {
+  const canAssign = useCan("targets.set") && assignHere;
   const router = useRouter();
   const [assignFor, setAssignFor] = useState<SalesmanTargetRow | null>(null);
   const [historyFor, setHistoryFor] = useState<SalesmanTargetRow | null>(null);

@@ -1,13 +1,13 @@
+import { can } from "@/lib/access";
 import { NextResponse, type NextRequest } from "next/server";
 import { revalidateTag } from "next/cache";
 import { crProfileData } from "@/lib/cr-extract";
 import { getToken } from "next-auth/jwt";
 import { prisma } from "@/lib/prisma";
-import { getTokenUserId, hasRole } from "@/lib/scoping";
+import { getTokenUserId } from "@/lib/scoping";
 import { parseDateOnly } from "@/lib/salesman-targets";
 import { removeDocumentFile, storeUploadedFile, validateDocumentFile } from "@/lib/company-documents";
 import {
-  CLIENT_DOCUMENT_EDITOR_ROLES,
   MAX_CLIENT_DOCUMENTS_PER_UPLOAD,
   findScopedClient,
   getClientDocuments,
@@ -20,6 +20,7 @@ type Params = { params: Promise<{ id: string }> };
 export async function GET(request: NextRequest, context: Params) {
   const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
   if (!token) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!(await can(token, "clients.view"))) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const client = await findScopedClient(token, Number((await context.params).id));
   if (!client) return NextResponse.json({ error: "Client not found" }, { status: 404 });
   return NextResponse.json({ documents: await getClientDocuments(client.documentClientIds) });
@@ -32,7 +33,7 @@ export async function GET(request: NextRequest, context: Params) {
 export async function POST(request: NextRequest, context: Params) {
   const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
   if (!token) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (!hasRole(token, CLIENT_DOCUMENT_EDITOR_ROLES)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!(await can(token, "clients.documents"))) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   const client = await findScopedClient(token, Number((await context.params).id));
   if (!client) return NextResponse.json({ error: "Client not found" }, { status: 404 });

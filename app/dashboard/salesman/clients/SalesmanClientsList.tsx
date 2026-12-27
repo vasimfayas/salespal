@@ -1,5 +1,6 @@
 "use client";
 
+import { useCan } from "@/components/access/PermissionsProvider";
 import { CompanySelect, defaultCompanyId, type CompanyOption } from "@/components/clients/CompanySelect";
 import { useState, useTransition, useOptimistic, Fragment, useEffect, useRef, useCallback } from "react";
 import { Pagination } from "@/components/ui/Pagination";
@@ -106,6 +107,7 @@ export function SalesmanClientsList({ initialClients, total, page, pageSize, cou
   );
 
   // Modals state
+  const canEdit = useCan("clients.edit");
   const [isAddOpen, setIsAddOpen] = useState(false);
   // Extra contact people entered with the client.
   const [extraContacts, setExtraContacts] = useState<ExtraContactInput[]>([]);
@@ -272,6 +274,7 @@ export function SalesmanClientsList({ initialClients, total, page, pageSize, cou
         <div>
           <p className="text-sm text-muted-foreground"><span className="font-semibold tabular-nums text-foreground">{total.toLocaleString()}</span> {total === 1 ? "client" : "clients"}</p>
         </div>
+        {canEdit && (
         <button
           onClick={() => {
             setErrorMsg(null);
@@ -282,6 +285,7 @@ export function SalesmanClientsList({ initialClients, total, page, pageSize, cou
           <Plus size={14} />
           <span>Add Client</span>
         </button>
+        )}
       </div>
 
       {/* Search and Filters Toolbar */}
@@ -480,7 +484,7 @@ export function SalesmanClientsList({ initialClients, total, page, pageSize, cou
                       </td>
                       <td className="px-4 py-3 relative">
                         <DropdownMenu modal={false}>
-                          <DropdownMenuTrigger asChild>
+                          <DropdownMenuTrigger asChild disabled={!canEdit}>
                             <button
                               type="button"
                               className="focus:outline-none transition active:scale-95 cursor-pointer inline-flex items-center gap-1 group"

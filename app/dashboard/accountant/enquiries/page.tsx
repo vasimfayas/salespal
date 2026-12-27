@@ -1,3 +1,4 @@
+import { requirePermission } from "@/lib/access";
 import { getSalesPalSession } from "@/lib/auth";
 import { getEnquiriesPage } from "@/lib/enquiries";
 import type { SearchParams } from "@/lib/list-params";
@@ -7,6 +8,7 @@ import { AccountantCompanyChips, NoAssignedCompanies } from "@/components/accoun
 import { getAccountantCompanies } from "@/lib/accountant-dashboard";
 
 export default async function AccountantEnquiriesPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  await requirePermission("enquiries.view");
   const [params, session] = await Promise.all([searchParams, getSalesPalSession()]);
   const user = { ...session!.user, id: Number(session!.user.id) };
   const [data, companies] = await Promise.all([getEnquiriesPage(user, params), getAccountantCompanies(user.id)]);

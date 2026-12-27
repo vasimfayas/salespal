@@ -1,3 +1,4 @@
+import { requirePermission } from "@/lib/access";
 import { Suspense } from "react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { ClientTable } from "@/components/clients/ClientTable";
@@ -85,6 +86,7 @@ function ClientsTableSkeleton() {
 }
 
 export default async function AdminClientsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  await requirePermission("clients.view");
   const params = await searchParams;
   return (
     <>

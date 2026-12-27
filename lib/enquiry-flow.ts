@@ -1,3 +1,5 @@
+import type { PermissionKey } from "@/lib/permissions";
+import { can } from "@/lib/access";
 import { Prisma } from "@prisma/client";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
@@ -15,7 +17,6 @@ import { linesInBase, parseQuoteLines, quoteTotals, readQuoteLines } from "@/lib
 import { optionTitle } from "@/lib/quote-option-groups";
 import { modeOptionData, optionModeAfterSwap, readModeOption, swapModes } from "@/lib/enquiry-modes";
 import { cargoTotals, isDimensionUnit, readPackages, DEFAULT_DIMENSION_UNIT } from "@/lib/freight";
-import { SUPER_ADMIN_ROLE } from "@/lib/roles";
 import { enquiryNeedsApproval, submitApproval } from "@/lib/approvals";
 /**
  * Enquiry → order workflow.
@@ -41,11 +42,6 @@ export class FlowError extends Error {
 
 type Tx = Prisma.TransactionClient;
 type Actor = { id: number; role_id: number };
-
-const ROLE = { admin: 1, manager: 2, salesman: 3, accountant: 4, operations: 5, superAdmin: SUPER_ADMIN_ROLE } as const;
-
-/** Operations only price enquiries; every other stage move stays with sales. */
-const OPERATIONS_ACTIONS: readonly EnquiryAction[] = ["quote", "requote"];
 
 function money(value: unknown, label: string, { allowNegative = false } = {}) {
   const n = Number(value);
@@ -145,12 +141,9 @@ export async function applyEnquiryAction(
   body: { cost?: unknown; profit?: unknown; lines?: unknown; option_id?: unknown; reason?: unknown; remark?: unknown },
   actor: Actor,
 ) {
-  const sales = actor.role_id === ROLE.salesman || actor.role_id === ROLE.manager || actor.role_id === ROLE.admin || actor.role_id === ROLE.superAdmin;
-  if (!sales && !(actor.role_id === ROLE.operations && OPERATIONS_ACTIONS.includes(action))) {
-    throw new FlowError(
-      actor.role_id === ROLE.operations ? "Operations can only quote enquiries" : "Only salesmen, managers and the owner can move an enquiry through its stages",
-      403,
-    );
+  const quoting = action === "quote" || action === "requote";
+  if (!(await can(actor, quoting ? "enquiries.quote" : "enquiries.edit"))) {
+    throw new FlowError(quoting ? "You don't have permission to quote enquiries" : "You don't have permission to move an enquiry through its stages", 403);
   }
 
   const result = await prisma.$transaction(async (tx) => {
@@ -326,23 +319,17 @@ export function revalidateOrderViews() {
   revalidatePath("/dashboard/accountant");
 }
 
-const ORDER_RULES: Record<OrderAction, { from: readonly OrderStatus[]; to: OrderStatus; roles: readonly number[] }> = {
-  deliver: { from: ["transit"], to: "delivered", roles: [ROLE.accountant, ROLE.admin] },
-  complete: { from: ["delivered"], to: "completed", roles: [ROLE.accountant, ROLE.admin] },
-  request_revision: { from: ["transit", "delivered"], to: "revision_requested", roles: [ROLE.salesman, ROLE.manager] },
-  cancel: { from: ["transit", "delivered"], to: "cancelled", roles: [ROLE.manager, ROLE.accountant, ROLE.admin] },
+const ORDER_RULES: Record<OrderAction, { from: readonly OrderStatus[]; to: OrderStatus; permission: PermissionKey }> = {
+  deliver: { from: ["transit"], to: "delivered", permission: "orders.deliver" },
+  complete: { from: ["delivered"], to: "completed", permission: "orders.deliver" },
+  request_revision: { from: ["transit", "delivered"], to: "revision_requested", permission: "orders.revision" },
+  cancel: { from: ["transit", "delivered"], to: "cancelled", permission: "orders.cancel" },
 };
-
-export function allowedOrderActions(status: string, roleId: number): OrderAction[] {
-  return (Object.keys(ORDER_RULES) as OrderAction[]).filter(
-    (a) => ORDER_RULES[a].from.includes(status as OrderStatus) && (roleId === ROLE.superAdmin || ORDER_RULES[a].roles.includes(roleId)),
-  );
-}
 
 /** Returns the order's new status: "deliver" on an order already paid in full goes straight to "completed". */
 export async function applyOrderAction(orderId: number, action: OrderAction, body: { reason?: unknown; remark?: unknown }, actor: Actor) {
   const rule = ORDER_RULES[action];
-  if (actor.role_id !== ROLE.superAdmin && !rule.roles.includes(actor.role_id)) throw new FlowError("You don't have permission for this action", 403);
+  if (!(await can(actor, rule.permission))) throw new FlowError("You don't have permission for this action", 403);
 
   const newStatus = await prisma.$transaction(async (tx) => {
     const order = await tx.order.findUniqueOrThrow({ where: { id: orderId } });
@@ -422,8 +409,8 @@ export async function updateOrderDetails(
   actor: Actor,
   parseDate: (v: unknown) => Date | null,
 ) {
-  if (actor.role_id !== ROLE.accountant && actor.role_id !== ROLE.admin && actor.role_id !== ROLE.superAdmin) {
-    throw new FlowError("Only accounts can update order details", 403);
+  if (!(await can(actor, "orders.details"))) {
+    throw new FlowError("You don't have permission to update order details", 403);
   }
 
   return prisma.$transaction(async (tx) => {

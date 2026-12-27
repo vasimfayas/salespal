@@ -1,3 +1,4 @@
+import { requirePermission } from "@/lib/access";
 import { getSalesPalSession } from "@/lib/auth";
 import { getEnquiriesPage } from "@/lib/enquiries";
 import { getCachedAdminOrgs } from "@/lib/cached-queries";
@@ -6,6 +7,7 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { EnquiriesClient } from "@/components/enquiries/EnquiriesClient";
 
 export default async function AdminEnquiriesPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  await requirePermission("enquiries.view");
   const [params, session] = await Promise.all([searchParams, getSalesPalSession()]);
   const [data, companies] = await Promise.all([getEnquiriesPage({ ...session!.user, id: Number(session!.user.id) }, params), getCachedAdminOrgs()]);
 

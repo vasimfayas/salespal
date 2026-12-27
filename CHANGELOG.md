@@ -2,6 +2,21 @@
 
 Newest first. Types: Added, Changed, Fixed. Tag each release `vX.Y.Z` (fix = patch, feature = minor, breaking = major).
 
+## 1.17.0 - 2026-12-27
+
+Deploy note: run `prisma db push` on the live database before this version starts (adds `access_roles`, `user_access_roles` and `users.access_role_id`; nothing is removed).
+
+### Added
+- Roles & Permissions (super admin): create roles that work like a built-in one, and tick what each role can do per module. Changes apply on the person's next click.
+- Users (super admin): a main role and optional extra roles per person. Extra roles add permissions only; the companies and records people see stay the same.
+- Page shown when someone opens a screen their role doesn't include.
+
+### Changed
+- Menus, pages, buttons and the server follow permissions. Built-in roles keep the access they had.
+
+### Fixed
+- An owner could create an Owner or Super Admin login by calling the company screen's create-user action directly.
+
 ## 1.16.0 - 2026-12-06
 
 ### Added

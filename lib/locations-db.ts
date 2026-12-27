@@ -1,9 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { SEED_LOCATIONS, placeSearch, type Place } from "@/lib/locations";
 
-/** Owner and super admin edit the master list of places; everyone else only picks from it. */
-export const LOCATION_EDITOR_ROLES = [1, 6];
-
 /** Every location, filling the table from the built-in list the first time it is empty. Country, then kind, then name. */
 export async function getLocations(): Promise<Place[]> {
   if ((await prisma.location.count()) === 0) {

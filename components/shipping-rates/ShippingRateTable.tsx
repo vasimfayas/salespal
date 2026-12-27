@@ -1,5 +1,6 @@
 "use client";
 
+import { useCan } from "@/components/access/PermissionsProvider";
 import { buttonVariants } from "@/components/ui/Button";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -49,9 +50,6 @@ import type { LucideIcon } from "lucide-react";
 
 interface ShippingRateTableProps {
   initialRates: ShippingRateListItem[];
-  editable?: boolean;
-  /** Delete buttons (accounts only); defaults to `editable`. */
-  canDelete?: boolean;
   /** Live exchange rates; null hides conversion and shows each rate in its own currency. */
   fx: ExchangeRates | null;
 }
@@ -73,7 +71,9 @@ const formatFx = (n: number) => new Intl.NumberFormat("en", { maximumSignificant
    MAIN COMPONENT
    ═══════════════════════════════════════════════════════════════════ */
 
-export function ShippingRateTable({ initialRates, editable = false, canDelete = editable, fx }: ShippingRateTableProps) {
+export function ShippingRateTable({ initialRates, fx }: ShippingRateTableProps) {
+  const editable = useCan("rates.edit");
+  const canDelete = useCan("rates.delete");
   const router = useRouter();
   const [rates, setRates] = useState<ShippingRateListItem[]>(initialRates);
 

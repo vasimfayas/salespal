@@ -75,5 +75,6 @@ navConfig[6] = [
   ...navConfig[1].slice(0, 11), // through Tasks
   { label: "Shipping Rates", href: "/dashboard/admin/shipping-rates" },
   ...navConfig[1].slice(11),
+  { label: "Roles & Permissions", href: "/dashboard/admin/roles" },
   { label: "Control Panel", href: "/dashboard/admin/control-panel" },
 ];

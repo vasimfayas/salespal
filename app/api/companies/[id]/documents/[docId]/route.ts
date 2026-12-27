@@ -1,3 +1,4 @@
+import { can } from "@/lib/access";
 import { NextResponse } from "next/server";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
@@ -11,7 +12,6 @@ import {
   storeDocumentFile,
   validateDocumentFile,
 } from "@/lib/company-documents";
-import { isOwnerRole } from "@/lib/roles";
 
 type Params = { params: Promise<{ id: string; docId: string }> };
 
@@ -60,7 +60,7 @@ export async function GET(req: Request, context: Params) {
  */
 export async function PATCH(req: Request, context: Params) {
   const session = await getSalesPalSession();
-  if (!session || !isOwnerRole(session.user.role_id)) {
+  if (!session || !(await can(session.user, "companies.manage"))) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -108,7 +108,7 @@ export async function PATCH(req: Request, context: Params) {
 
 export async function DELETE(_req: Request, context: Params) {
   const session = await getSalesPalSession();
-  if (!session || !isOwnerRole(session.user.role_id)) {
+  if (!session || !(await can(session.user, "companies.manage"))) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

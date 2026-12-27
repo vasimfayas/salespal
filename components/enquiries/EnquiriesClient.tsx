@@ -1,5 +1,6 @@
 "use client";
 
+import { useCan } from "@/components/access/PermissionsProvider";
 import { useState } from "react";
 import { Pagination } from "@/components/ui/Pagination";
 import { useDebouncedParam, useUrlFilters } from "@/hooks/useUrlFilters";
@@ -45,6 +46,7 @@ import { ApprovalChip, DetailsPendingChip } from "@/components/enquiries/Approva
 import { QuickEnquiryDialog } from "@/components/enquiries/QuickEnquiryDialog";
 import { CopyRefButton } from "@/components/enquiries/CopyRefButton";
 /** Anything short of Confirmed can still be corrected, except a form the client is still filling in. */
+const NO_EDIT_ACTIONS: Action[] = ["send_agent", "quote", "requote", "send_quote"];
 const canEditEnquiry = (e: EnquiryListItem) => e.status !== "confirmed" && e.status !== "sent_to_client";
 
 /** Shown in place of the route while the client hasn't filled in the form yet. */
@@ -62,11 +64,11 @@ const daysOpen = (enquiryDate: string) => Math.max(0, Math.floor((Date.now() - n
 export function EnquiriesClient({
   data,
   role,
-  canCreate,
-  canFollowUp = false,
-  stageOnly,
+  canCreate: createHere,
+  canFollowUp: followUpHere = false,
+  stageOnly: stageOnlyHere,
   companies = [],
-  canSendForm = canCreate,
+  canSendForm: sendFormHere = createHere,
 }: {
   data: EnquiryPage;
   /** Companies the user can raise enquiries under (salesmen / managers). */
@@ -89,6 +91,12 @@ export function EnquiriesClient({
   const enquiries = data.rows;
 
   // ?new=1 / ?send=1 (dashboard quick actions) open the new-enquiry / send-to-client dialogs.
+  // The page says what its screen offers; the user's permissions decide what they get.
+  const canCreate = useCan("enquiries.create") && createHere;
+  const canFollowUp = useCan("enquiries.edit") && followUpHere;
+  const canSendForm = useCan("enquiries.send_client") && sendFormHere;
+  // Without the edit permission the stage buttons they still have (quote, send to agent) are offered on their own.
+  const stageOnly = stageOnlyHere ?? (followUpHere ? NO_EDIT_ACTIONS : undefined);
   const [createOpen, setCreateOpen] = useState(() => canCreate && get("new") === "1");
   // Set while the form edits an existing enquiry instead of creating one.
   const [editing, setEditing] = useState<EnquiryListItem | null>(null);

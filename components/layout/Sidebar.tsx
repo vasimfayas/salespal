@@ -1,5 +1,7 @@
 "use client";
 
+import { usePermissions } from "@/components/access/PermissionsProvider";
+import type { PermissionKey } from "@/lib/permissions";
 import Link from "next/link";
 import { useEffect } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -52,7 +54,7 @@ function SidebarNav({ compact, openTasks }: { compact: boolean; openTasks: numbe
   const { startNavigation } = useNavigation();
   const { pendingHref, setPendingHref, isLoggingOut, logout } = useShell();
   const roleId = session?.user.role_id ?? 0;
-  const groups = getNavGroups(roleId);
+  const groups = getNavGroups(roleId, usePermissions());
   // If we have a pending navigation, use that for instant highlight
   const activePath = pendingHref ?? (search ? `${pathname}?${search}` : pathname);
 
@@ -179,8 +181,8 @@ export function Sidebar({ openTasks = 0 }: { openTasks?: number }) {
 /** Owners have too many links for a phone tab bar; the rest stay in the drawer. */
 const OWNER_TABS = ["Overview", "Tasks", "Salesmen", "Accounts", "Approvals", "Reports"];
 
-function tabBarItems(roleId: number) {
-  const items = getNavItems(roleId).filter((item) => !item.href.includes("?"));
+function tabBarItems(roleId: number, permissions: readonly PermissionKey[]) {
+  const items = getNavItems(roleId, permissions).filter((item) => !item.href.includes("?"));
   if (!isOwnerRole(roleId)) return items;
   return OWNER_TABS.flatMap((label) => items.filter((item) => item.label === label));
 }
@@ -192,6 +194,7 @@ export function MobileTabBar({ openTasks = 0 }: { openTasks?: number }) {
   const { startNavigation } = useNavigation();
   const { pendingHref, setPendingHref } = useShell();
   const roleId = session?.user.role_id ?? 0;
+  const permissions = usePermissions();
   const activePath = pendingHref ?? pathname;
 
   return (
@@ -199,7 +202,7 @@ export function MobileTabBar({ openTasks = 0 }: { openTasks?: number }) {
       aria-label="Quick navigation"
       className="fixed inset-x-0 bottom-0 z-40 flex h-[calc(4rem+env(safe-area-inset-bottom))] items-stretch justify-around border-t border-border bg-card/95 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
     >
-      {tabBarItems(roleId).map((item) => {
+      {tabBarItems(roleId, permissions).map((item) => {
         const active = isNavActive(item.href, activePath, roleId);
         const Icon = item.icon;
         const count = badgeFor(item.label, openTasks);

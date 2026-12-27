@@ -1,5 +1,6 @@
 "use client";
 
+import { usePermissions } from "@/components/access/PermissionsProvider";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
@@ -17,7 +18,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
 
-  const items = getNavItems(session?.user.role_id ?? 0);
+  const items = getNavItems(session?.user.role_id ?? 0, usePermissions());
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
     return q ? items.filter((item) => item.label.toLowerCase().includes(q)) : items;

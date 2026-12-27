@@ -62,12 +62,6 @@ export function parseAgent(body: Record<string, unknown>) {
   } as const;
 }
 
-/** Owner and managers manage agents; salesmen only pick them when sending an enquiry. */
-export const AGENT_EDITOR_ROLES = [1, 2];
-
-/** Owner, managers and accounts lock / unlock agents. Locked agents can't be sent enquiries. */
-export const AGENT_LOCK_ROLES = [1, 2, 4];
-
 /**
  * The country of an enquiry's From / To: the end of a label like "Ningbo, China", otherwise looked up in the master list
  * of places ("Karachi", "London (LHR)"). Lower-cased; "" when unknown.

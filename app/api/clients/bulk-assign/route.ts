@@ -1,3 +1,4 @@
+import { can } from "@/lib/access";
 import { NextResponse, type NextRequest } from "next/server";
 import { revalidateTag } from "next/cache";
 import { getToken } from "next-auth/jwt";
@@ -15,6 +16,7 @@ import { isOwnerRole } from "@/lib/roles";
 export async function POST(request: NextRequest) {
   const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
   if (!token) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!(await can(token, "clients.reassign"))) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const owner = isOwnerRole(Number(token.role_id));
   if (!owner && !isRole(token, 2)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 

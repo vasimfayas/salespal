@@ -1,5 +1,6 @@
 "use client";
 
+import { useCan } from "@/components/access/PermissionsProvider";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Star } from "lucide-react";
@@ -47,6 +48,7 @@ export function PremiumToggle({
   /** Show "Premium" / "Mark as premium" text beside the star (detail pages). */
   withLabel?: boolean;
 }) {
+  const canChange = useCan("clients.category");
   const router = useRouter();
   const [premium, setPremium] = useState(category === "premium");
   const [isPending, startTransition] = useTransition();
@@ -74,6 +76,8 @@ export function PremiumToggle({
       setSaving(false);
     }
   }
+
+  if (!canChange) return <PremiumBadge category={category} compact={!withLabel} />;
 
   const label = premium ? `Remove premium from ${clientName}` : `Mark ${clientName} as premium`;
   return (

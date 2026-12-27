@@ -1,5 +1,6 @@
 "use server";
 
+import { can } from "@/lib/access";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getSalesPalSession } from "@/lib/auth";
@@ -24,7 +25,7 @@ export async function createCreditRequest(clientId: number, input: CreditRequest
   const session = await getSalesPalSession();
   if (!session) return { success: false, error: "Please sign in again." };
   const user = session.user;
-  if (!isOwnerRole(user.role_id) && user.role_id !== 2 && user.role_id !== 3) return { success: false, error: "Only sales can request credit." };
+  if (!(await can(user, "clients.credit"))) return { success: false, error: "You don't have permission to request credit." };
 
   const client = await prisma.client.findFirst({
     where: { AND: [{ id: clientId }, await clientScopeWhere(user)] },

@@ -1,3 +1,4 @@
+import { requirePermission } from "@/lib/access";
 import { Suspense } from "react";
 import { getSalesPalSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -8,6 +9,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { ManagerClientsList } from "./ManagerClientsList";
 
 export default async function ManagerClientsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  await requirePermission("clients.view");
   const params = await searchParams;
   return (
     <>

@@ -1,3 +1,4 @@
+import { can } from "@/lib/access";
 import { NextResponse, type NextRequest } from "next/server";
 import { revalidateTag } from "next/cache";
 import { getToken } from "next-auth/jwt";
@@ -19,6 +20,7 @@ import { revalidateTaskViews } from "@/lib/enquiry-follow-ups";
 export async function GET(request: NextRequest) {
   const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
   if (!token) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!(await can(token, "clients.view")) && !(await can(token, "enquiries.create"))) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   const url = new URL(request.url);
 
@@ -116,9 +118,10 @@ async function allowedOrgIdsFor(token: { id?: unknown; role_id?: unknown }) {
 export async function POST(request: NextRequest) {
   const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
   if (!token) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (!hasRole(token, [1, 2, 3])) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   const body = await request.json();
+  // Rows of a bulk import come through here too, with the batch they belong to.
+  if (!(await can(token, body.import_batch_id ? "clients.import" : "clients.edit"))) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const crNo = normalizeCrNo(body.cr_no);
   const crExpiry = parseCrExpiryDate(body.cr_expiry_date);
   if ((body.cr_no !== undefined && crNo === undefined) || !crExpiry.valid) {

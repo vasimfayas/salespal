@@ -1,3 +1,4 @@
+import { can } from "@/lib/access";
 import { NextResponse, type NextRequest } from "next/server";
 import { revalidatePath } from "next/cache";
 import { getToken } from "next-auth/jwt";
@@ -10,7 +11,7 @@ import { num } from "@/lib/decimal";
 export async function POST(request: NextRequest) {
   const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
   if (!token) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (!isRole(token, 2)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!isRole(token, 2) || !(await can(token, "targets.set"))) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   const body = await request.json();
   const salesmanId = Number(body.salesman_id);

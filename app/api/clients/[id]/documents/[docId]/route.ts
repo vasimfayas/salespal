@@ -1,12 +1,13 @@
+import { can } from "@/lib/access";
 import { revalidateTag } from "next/cache";
 import { crProfileData } from "@/lib/cr-extract";
 import { NextResponse, type NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
 import { prisma } from "@/lib/prisma";
-import { getTokenUserId, hasRole } from "@/lib/scoping";
+import { getTokenUserId } from "@/lib/scoping";
 import { parseDateOnly } from "@/lib/salesman-targets";
 import { readDocumentFile, removeDocumentFile, storeUploadedFile, validateDocumentFile } from "@/lib/company-documents";
-import { CLIENT_DOCUMENT_EDITOR_ROLES, canDeleteClientDocument, findScopedClient, serializeClientDocument } from "@/lib/client-documents";
+import { canDeleteClientDocument, findScopedClient, serializeClientDocument } from "@/lib/client-documents";
 import { isClientDocType, isKycDocType } from "@/types/client";
 
 type Params = { params: Promise<{ id: string; docId: string }> };
@@ -14,6 +15,7 @@ type Params = { params: Promise<{ id: string; docId: string }> };
 async function load(request: NextRequest, context: Params) {
   const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
   if (!token) return { error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) } as const;
+  if (!(await can(token, "clients.view"))) return { error: NextResponse.json({ error: "Forbidden" }, { status: 403 }) } as const;
   const { id, docId } = await context.params;
   const client = await findScopedClient(token, Number(id));
   const doc = client ? await prisma.clientDocument.findFirst({ where: { id: Number(docId), client_id: { in: client.documentClientIds } } }) : null;
@@ -50,7 +52,7 @@ export async function PATCH(request: NextRequest, context: Params) {
   const found = await load(request, context);
   if ("error" in found) return found.error;
   const { token, doc } = found;
-  if (!hasRole(token, CLIENT_DOCUMENT_EDITOR_ROLES)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!(await can(token, "clients.documents"))) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   const form = await request.formData();
   const description = String(form.get("description") ?? "").trim();
@@ -101,6 +103,7 @@ export async function DELETE(request: NextRequest, context: Params) {
   const found = await load(request, context);
   if ("error" in found) return found.error;
   const { token, doc } = found;
+  if (!(await can(token, "clients.documents"))) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   if (!canDeleteClientDocument({ id: getTokenUserId(token), role_id: Number(token.role_id) }, doc)) {
     return NextResponse.json({ error: "Only the uploader or a manager can delete this document" }, { status: 403 });
   }

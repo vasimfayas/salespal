@@ -1,3 +1,4 @@
+import { requirePermission } from "@/lib/access";
 import { Suspense } from "react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { getSalesPalSession } from "@/lib/auth";
@@ -91,6 +92,7 @@ function CompaniesSkeleton() {
 }
 
 export default async function CompaniesPage() {
+  await requirePermission("companies.manage");
   const session = await getSalesPalSession();
   if (!session) {
     redirect("/login");

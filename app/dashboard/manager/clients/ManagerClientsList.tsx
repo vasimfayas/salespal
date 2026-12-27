@@ -1,5 +1,6 @@
 "use client";
 
+import { useCan } from "@/components/access/PermissionsProvider";
 import { useState, useTransition, useOptimistic, Fragment } from "react";
 import { Pagination } from "@/components/ui/Pagination";
 import { useDebouncedParam, useUrlFilters } from "@/hooks/useUrlFilters";
@@ -105,7 +106,7 @@ export function ManagerClientsList({
   salesmen,
   companies,
   clientHrefBase = "/dashboard/manager/clients",
-  canBulkAssign = true,
+  canBulkAssign: bulkAssignHere = true,
 }: ManagerClientsListProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -154,6 +155,9 @@ export function ManagerClientsList({
     assigned_salesman_id: "",
     org_id: defaultCompanyId(companies),
   });
+  const canBulkAssign = useCan("clients.reassign") && bulkAssignHere;
+  const canImport = useCan("clients.import");
+  const canEdit = useCan("clients.edit");
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -345,6 +349,7 @@ export function ManagerClientsList({
           <p className="text-sm text-muted-foreground"><span className="font-semibold tabular-nums text-foreground">{total.toLocaleString()}</span> {total === 1 ? "client" : "clients"}</p>
         </div>
         <div className="flex items-center gap-2">
+          {canImport && (
           <button
             onClick={() => setIsImportOpen(true)}
             className={buttonVariants({ variant: "secondary", size: "sm" })}
@@ -352,6 +357,8 @@ export function ManagerClientsList({
             <Upload size={14} />
             <span>Import</span>
           </button>
+          )}
+          {canEdit && (
           <button
             onClick={() => {
               setErrorMsg(null);
@@ -362,6 +369,7 @@ export function ManagerClientsList({
             <Plus size={14} />
             <span>Add Client</span>
           </button>
+          )}
         </div>
       </div>
 
@@ -667,7 +675,7 @@ export function ManagerClientsList({
                       </td>
                       <td className="px-4 py-3 relative">
                         <DropdownMenu modal={false}>
-                          <DropdownMenuTrigger asChild>
+                          <DropdownMenuTrigger asChild disabled={!canEdit}>
                             <button
                               type="button"
                               className="focus:outline-none transition active:scale-95 cursor-pointer inline-flex items-center gap-1 group"

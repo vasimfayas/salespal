@@ -1,8 +1,8 @@
 "use client";
 
+import { useCan } from "@/components/access/PermissionsProvider";
 import { useEffect, useState } from "react";
 import { CheckCircle2, FileText, Pencil, Plus, Trash2 } from "lucide-react";
-import { useSession } from "next-auth/react";
 import { SendQuoteDialog } from "@/components/enquiries/SendQuoteDialog";
 import { Button } from "@/components/ui/Button";
 import { DialogBody, DialogFooter } from "@/components/ui/dialog";
@@ -85,8 +85,7 @@ export function AgentQuotes({
       on = false;
     };
   }, [needsLive]);
-  // The client quotation (PDF / email) is for sales roles; operations only price.
-  const canSendQuote = useSession().data?.user.role_id !== 5;
+  const canSendQuote = useCan("enquiries.send_client");
 
   useEffect(() => {
     let live = true;

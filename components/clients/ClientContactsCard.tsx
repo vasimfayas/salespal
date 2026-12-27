@@ -1,5 +1,6 @@
 "use client";
 
+import { useCan } from "@/components/access/PermissionsProvider";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Mail, Pencil, Phone, Plus, Trash2, UserRound } from "lucide-react";
@@ -60,6 +61,7 @@ export function ClientContactsCard({ clientId, main, contacts }: { clientId: num
     router.refresh();
   }
 
+  const canEdit = useCan("clients.edit");
   const hasMain = !blank(main.name) || !blank(main.phone) || !blank(main.email);
 
   return (
@@ -68,9 +70,11 @@ export function ClientContactsCard({ clientId, main, contacts }: { clientId: num
         <h2 id="contacts-title" className="text-base font-semibold text-foreground">
           Contacts <span className="font-normal text-muted-foreground">({(hasMain ? 1 : 0) + contacts.length})</span>
         </h2>
-        <Button size="sm" variant="secondary" onClick={() => open("new")}>
-          <Plus /> Add contact
-        </Button>
+        {canEdit && (
+          <Button size="sm" variant="secondary" onClick={() => open("new")}>
+            <Plus /> Add contact
+          </Button>
+        )}
       </div>
 
       <ul className="divide-y divide-border">
@@ -85,7 +89,7 @@ export function ClientContactsCard({ clientId, main, contacts }: { clientId: num
             phone={c.phone}
             email={c.email}
             actions={
-              <>
+              canEdit && <>
                 <Button variant="ghost" size="icon-sm" onClick={() => open(c)} aria-label={`Edit ${c.name}`} title="Edit">
                   <Pencil />
                 </Button>

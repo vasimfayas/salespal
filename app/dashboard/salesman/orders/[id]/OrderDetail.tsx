@@ -42,7 +42,7 @@ export function OrderDetail({ order: initialOrder }: { order: OrderListItem }) {
             <ArrowLeft size={14} />
             <span>Back</span>
           </Link>
-          <OrderActions order={order} role="salesman" onDone={triggerToast} size="md" />
+          <OrderActions order={order} onDone={triggerToast} size="md" />
         </div>
       </div>
 

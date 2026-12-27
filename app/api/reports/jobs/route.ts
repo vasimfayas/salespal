@@ -1,10 +1,10 @@
+import { can } from "@/lib/access";
 import { NextResponse } from "next/server";
 import { getSalesPalSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { filterParams, parseFilters, parseRange } from "@/lib/company-report";
 import { canReportOn } from "@/lib/report-pdf";
 import { reportQueue } from "@/lib/report-queue";
-import { isOwnerRole } from "@/lib/roles";
 
 export const runtime = "nodejs";
 
@@ -33,7 +33,7 @@ export async function POST(request: Request) {
   const session = await getSalesPalSession();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const actor = { id: Number(session.user.id), role_id: session.user.role_id };
-  if (!isOwnerRole(actor.role_id) && actor.role_id !== 2) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!(await can(session.user, "reports.view"))) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   const body = await request.json().catch(() => ({}));
   const org = Number(body.org);

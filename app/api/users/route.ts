@@ -1,3 +1,4 @@
+import { can } from "@/lib/access";
 import { NextResponse, type NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
 import bcrypt from "bcryptjs";
@@ -10,7 +11,7 @@ import { setSalesmanCompanies, TeamAssignmentError } from "@/lib/team-assignment
 export async function POST(request: NextRequest) {
   const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
   if (!token) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (!isRole(token, 2)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!isRole(token, 2) || !(await can(token, "team.manage"))) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   const body = await request.json();
   const email = String(body.email || "").toLowerCase().trim();

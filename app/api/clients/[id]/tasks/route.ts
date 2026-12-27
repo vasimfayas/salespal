@@ -1,3 +1,4 @@
+import { can } from "@/lib/access";
 import { NextResponse, type NextRequest } from "next/server";
 import { revalidateTag } from "next/cache";
 import { getToken } from "next-auth/jwt";
@@ -52,7 +53,7 @@ export async function POST(
   if (!client) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   const body = await request.json();
-  const assignedToId = token.role_id === 3 ? Number(token.id) : Number(body.assigned_to_id || token.id);
+  const assignedToId = token.role_id === 3 || !(await can(token, "tasks.assign")) ? Number(token.id) : Number(body.assigned_to_id || token.id);
   if (assignedToId !== Number(token.id) && !(await canAccessSalesman(token, assignedToId))) {
     return NextResponse.json({ error: "Pick a salesman from your team" }, { status: 403 });
   }

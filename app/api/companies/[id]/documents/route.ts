@@ -1,15 +1,15 @@
+import { can } from "@/lib/access";
 import { NextResponse } from "next/server";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getSalesPalSession } from "@/lib/auth";
 import { parseDateOnly } from "@/lib/salesman-targets";
 import { removeDocumentFile, serializeCompanyDocument, storeDocumentFile, validateDocumentFile } from "@/lib/company-documents";
-import { isOwnerRole } from "@/lib/roles";
 
 /** Owner uploads a company document (multipart: label, doc_number?, expiry_date?, file). */
 export async function POST(req: Request, context: { params: Promise<{ id: string }> }) {
   const session = await getSalesPalSession();
-  if (!session || !isOwnerRole(session.user.role_id)) {
+  if (!session || !(await can(session.user, "companies.manage"))) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

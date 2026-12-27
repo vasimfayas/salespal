@@ -1,5 +1,6 @@
 "use client";
 
+import { useCan } from "@/components/access/PermissionsProvider";
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, CheckCircle2, Download, Eye, FileText, Paperclip, Pencil, Plus, ShieldAlert, Trash2, X } from "lucide-react";
@@ -35,8 +36,8 @@ export function ClientDocumentsCard({
   const router = useRouter();
   const [dialog, setDialog] = useState<DialogState>(null);
   const [deleting, startDelete] = useTransition();
-  const canEdit = isOwnerRole(currentUser.role_id) || [2, 3].includes(currentUser.role_id);
-  const canDelete = (doc: ClientDocumentItem) => isOwnerRole(currentUser.role_id) || currentUser.role_id === 2 || doc.uploaded_by_id === currentUser.id;
+  const canEdit = useCan("clients.documents");
+  const canDelete = (doc: ClientDocumentItem) => canEdit && (isOwnerRole(currentUser.role_id) || currentUser.role_id === 2 || doc.uploaded_by_id === currentUser.id);
   const attention = documents.filter((d) => ["expired", "expiring"].includes(documentExpiryState(d.expiry_date))).length;
   const kyc = kycStatus(documents);
 

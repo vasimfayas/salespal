@@ -18,6 +18,37 @@ model Role {
   @@map("roles")
 }
 
+/// What people may do (lib/permissions.ts). Data and screens still come from users.role_id, the role's base.
+model AccessRole {
+  id           Int              @id @default(autoincrement())
+  name         String           @unique
+  /// 1 owner, 2 manager, 3 salesman, 4 accountant, 5 operations. Never changes.
+  base_role_id Int
+  /// One of the standard roles: can't be renamed or deleted.
+  builtin      Boolean          @default(false)
+  /// Built-in roles only: false = follows the defaults in code, `permissions` is ignored.
+  customised   Boolean          @default(false)
+  permissions  String[]
+  created_at   DateTime         @default(now())
+  updated_at   DateTime         @updatedAt
+  users        User[]
+  extraUsers   UserAccessRole[]
+
+  @@map("access_roles")
+}
+
+/// Extra roles of a user: they add permissions, never data or screens.
+model UserAccessRole {
+  user_id Int
+  role_id Int
+  user    User       @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  role    AccessRole @relation(fields: [role_id], references: [id], onDelete: Restrict)
+
+  @@id([user_id, role_id])
+  @@index([role_id])
+  @@map("user_access_roles")
+}
+
 model Organization {
   id               Int               @id @default(autoincrement())
   name             String            @unique
@@ -63,7 +94,11 @@ model User {
   email                    String                @unique
   password                 String
   phone                    String?
+  /// Main access role (same base as role_id). Null = the built-in role for role_id.
+  access_role_id           Int?
   role                     Role                  @relation(fields: [role_id], references: [id])
+  accessRole               AccessRole?           @relation(fields: [access_role_id], references: [id], onDelete: Restrict)
+  extraRoles               UserAccessRole[]
   managerOrgs              ManagerOrg[]          @relation("ManagerOrganizations")
   accountantOrgs           AccountantOrg[]       @relation("AccountantOrganizations")
   operationsOrgs           OperationsOrg[]       @relation("OperationsOrganizations")
@@ -96,6 +131,7 @@ model User {
   quoteOptions             EnquiryQuoteOption[]  @relation("QuoteOptionBy")
   clientQuotesSent         ClientQuote[]         @relation("ClientQuoteSentBy")
 
+  @@index([access_role_id])
   @@map("users")
 }
 

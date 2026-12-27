@@ -1,8 +1,9 @@
+import { can } from "@/lib/access";
 import { NextResponse, type NextRequest } from "next/server";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { getToken } from "next-auth/jwt";
 import { prisma } from "@/lib/prisma";
-import { getTokenUserId, isRole, orderScopeWhere, hasRole } from "@/lib/scoping";
+import { getTokenUserId, isRole, orderScopeWhere } from "@/lib/scoping";
 import { parseDateOnly } from "@/lib/salesman-targets";
 import { revalidateEnquiryPages } from "@/lib/enquiries";
 import { orderPaymentMethods } from "@/types/order";
@@ -16,7 +17,7 @@ import { num } from "@/lib/decimal";
 export async function POST(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
   if (!token) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (!hasRole(token, [3, 4])) {
+  if (!(await can(token, "orders.payments"))) {
     return NextResponse.json({ error: "Only accountants or the enquiry's salesman can record payments" }, { status: 403 });
   }
 

@@ -1,3 +1,4 @@
+import { requirePermission } from "@/lib/access";
 import { Suspense } from "react";
 import { getSalesPalSession } from "@/lib/auth";
 import { isOwnerRole, SUPER_ADMIN_ROLE } from "@/lib/roles";
@@ -26,6 +27,7 @@ export default async function AdminClientDetailPage({
   params: Promise<{ id: string }>;
   searchParams: SearchParams;
 }) {
+  await requirePermission("clients.view");
   return (
     <Suspense fallback={<ClientOverviewLoading />}>
       <ClientDetailContent params={params} searchParams={searchParams} />

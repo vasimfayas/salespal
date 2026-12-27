@@ -1,3 +1,4 @@
+import { requirePermission } from "@/lib/access";
 import { Suspense } from "react";
 import { getOrdersPage } from "@/lib/orders-list";
 import type { SearchParams } from "@/lib/list-params";
@@ -9,6 +10,7 @@ import { OrderList } from "@/components/orders/OrderList";
 import { Skeleton } from "@/components/ui/Skeleton";
 
 export default async function AccountantOrdersPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  await requirePermission("orders.view");
   const params = await searchParams;
   const session = await getSalesPalSession();
   const companies = await getAccountantCompanies(Number(session!.user.id));

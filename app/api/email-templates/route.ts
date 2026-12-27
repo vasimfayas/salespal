@@ -1,12 +1,13 @@
+import { can } from "@/lib/access";
 import { NextResponse, type NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
 import { prisma } from "@/lib/prisma";
-import { getTokenUserId, hasRole } from "@/lib/scoping";
+import { getTokenUserId } from "@/lib/scoping";
 import { enquiryScopeWhere } from "@/lib/enquiries";
 import { agentEnquirySelect, agentShipmentRows, AGENT_LINK_VALID_DAYS } from "@/lib/enquiry-agent";
 import { withMode } from "@/lib/mode-view";
 import { EMAIL_DEFAULTS, isTemplateKey, templateProblem } from "@/lib/email-templates";
-import { EMAIL_TEMPLATE_EDITOR_ROLES, getEmailTemplate } from "@/lib/email-templates-db";
+import { getEmailTemplate } from "@/lib/email-templates-db";
 import { companyLogoUrl } from "@/types/company";
 import { enquiryRef } from "@/types/enquiry";
 
@@ -39,7 +40,7 @@ export async function GET(request: NextRequest) {
 /** Saves a company's template (body: org_id, key, subject, body). Owner / super admin. */
 export async function PUT(request: NextRequest) {
   const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
-  if (!token || !hasRole(token, EMAIL_TEMPLATE_EDITOR_ROLES)) return NextResponse.json({ error: "Only the owner can edit email templates" }, { status: 403 });
+  if (!token || !(await can(token, "templates.manage"))) return NextResponse.json({ error: "Only the owner can edit email templates" }, { status: 403 });
   const body = await request.json().catch(() => ({}));
   const orgId = Number(body.org_id);
   if (!Number.isInteger(orgId) || !isTemplateKey(body.key) || typeof body.subject !== "string" || typeof body.body !== "string") return NextResponse.json({ error: "Invalid template" }, { status: 400 });
@@ -59,7 +60,7 @@ export async function PUT(request: NextRequest) {
 /** Back to the built-in wording (query: org_id, key). Owner / super admin. */
 export async function DELETE(request: NextRequest) {
   const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
-  if (!token || !hasRole(token, EMAIL_TEMPLATE_EDITOR_ROLES)) return NextResponse.json({ error: "Only the owner can edit email templates" }, { status: 403 });
+  if (!token || !(await can(token, "templates.manage"))) return NextResponse.json({ error: "Only the owner can edit email templates" }, { status: 403 });
   const q = request.nextUrl.searchParams;
   const key = q.get("key");
   if (!isTemplateKey(key)) return NextResponse.json({ error: "Unknown template" }, { status: 400 });

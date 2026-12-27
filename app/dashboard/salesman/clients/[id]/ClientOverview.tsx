@@ -1,5 +1,6 @@
 "use client";
 
+import { useCan } from "@/components/access/PermissionsProvider";
 import { useState, useTransition, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -166,7 +167,8 @@ export function ClientOverview({ client: initialClient, initialTasks, backLink, 
     assigned_to_id: String(initialClient.assigned_salesman_id ?? ""),
     notification: true,
   });
-  const canAssign = taskSalesmen !== undefined;
+  const canAssign = useCan("tasks.assign") && taskSalesmen !== undefined;
+  const canEdit = useCan("clients.edit");
 
   // Saving states
   const [isSavingClient, setIsSavingClient] = useState(false);
@@ -413,6 +415,7 @@ export function ClientOverview({ client: initialClient, initialTasks, backLink, 
             <span>Back</span>
           </Link>
           {headerActions}
+          {canEdit && (
           <button
             type="button"
             onClick={() => {
@@ -437,6 +440,7 @@ export function ClientOverview({ client: initialClient, initialTasks, backLink, 
             <Edit3 size={14} />
             <span>Edit</span>
           </button>
+          )}
           </div>
         </div>
       </div>

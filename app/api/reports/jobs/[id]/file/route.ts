@@ -1,3 +1,4 @@
+import { can } from "@/lib/access";
 import { NextResponse } from "next/server";
 import { getSalesPalSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -9,6 +10,7 @@ export const runtime = "nodejs";
 export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
   const session = await getSalesPalSession();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!(await can(session.user, "reports.view"))) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id } = await context.params;
   const job = await prisma.reportJob.findFirst({ where: { id: Number(id), requested_by: Number(session.user.id), status: "done" } });
   if (!job?.file_path) return NextResponse.json({ error: "Report not found" }, { status: 404 });

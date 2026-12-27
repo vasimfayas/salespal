@@ -1,3 +1,4 @@
+import { requirePermission } from "@/lib/access";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { getSalesPalSession } from "@/lib/auth";
@@ -6,6 +7,7 @@ import { OrderDetail } from "./OrderDetail";
 import OrderDetailLoading from "./loading";
 
 export default async function OrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  await requirePermission("orders.view");
   return (
     <Suspense fallback={<OrderDetailLoading />}>
       <OrderDetailContent params={params} />

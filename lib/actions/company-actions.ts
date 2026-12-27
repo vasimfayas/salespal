@@ -1,5 +1,6 @@
 "use server";
 
+import { can } from "@/lib/access";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath, revalidateTag } from "next/cache";
 import bcrypt from "bcryptjs";
@@ -7,11 +8,10 @@ import { newTempPassword } from "@/lib/passwords";
 import { getSalesPalSession } from "@/lib/auth";
 import { removeDocumentFile } from "@/lib/company-documents";
 import { assignSalesmanToCompany, revalidateTeamViews, unassignSalesman } from "@/lib/team-assignments";
-import { isOwnerRole } from "@/lib/roles";
 
 async function verifyAdmin() {
   const session = await getSalesPalSession();
-  if (!session || !isOwnerRole(session.user.role_id)) {
+  if (!session || !(await can(session.user, "companies.manage"))) {
     throw new Error("Unauthorized");
   }
 }
@@ -78,6 +78,8 @@ export async function createUserAction(data: {
   roleId: number;
 }) {
   await verifyAdmin();
+  // Owner and super admin logins are only made on the Users page, by the super admin.
+  if (![2, 3, 4, 5].includes(data.roleId)) throw new Error("Unauthorized");
 
   const password = newTempPassword();
 

@@ -1,3 +1,4 @@
+import { requirePermission } from "@/lib/access";
 import { getSalesPalSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { enquiryCompanySelect } from "@/types/company";
@@ -9,6 +10,7 @@ import { AccountantCompanyChips, NoAssignedCompanies } from "@/components/accoun
 
 /** Operations: the enquiries of their companies, which they price (quote / requote), and raise for any of their clients. */
 export default async function OperationsEnquiriesPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  await requirePermission("enquiries.view");
   const [params, session] = await Promise.all([searchParams, getSalesPalSession()]);
   const user = { ...session!.user, id: Number(session!.user.id) };
   const [data, links] = await Promise.all([

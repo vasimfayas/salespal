@@ -1,5 +1,6 @@
 "use server";
 
+import { can } from "@/lib/access";
 import bcrypt from "bcryptjs";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
@@ -12,7 +13,7 @@ type Result = { success: true } | { success: false; error: string };
 /** Owner and super admin manage users; only the super admin manages owner / super admin accounts. */
 async function verifyUserAdmin() {
   const session = await getSalesPalSession();
-  if (!session || !isOwnerRole(session.user.role_id)) throw new Error("Unauthorized");
+  if (!session || !(await can(session.user, "users.manage"))) throw new Error("Unauthorized");
   return { id: Number(session.user.id), isSuper: session.user.role_id === SUPER_ADMIN_ROLE };
 }
 
@@ -35,7 +36,7 @@ function revalidateUsers() {
 }
 
 /** Creates the login; `password` comes back so it can be shown once (a random one when none was typed). */
-export async function createUser(data: { name: string; email: string; phone?: string; role_id: number; password?: string }): Promise<Result & { password?: string }> {
+export async function createUser(data: { name: string; email: string; phone?: string; role_id: number; password?: string }): Promise<Result & { password?: string; id?: number }> {
   const admin = await verifyUserAdmin();
   if (!canManageRole(data.role_id, admin.isSuper)) return { success: false, error: "You can't create users with that role." };
   const parsed = parseUser({ ...data, password: data.password || newTempPassword() }, true);
@@ -43,11 +44,11 @@ export async function createUser(data: { name: string; email: string; phone?: st
   if (await prisma.user.findUnique({ where: { email: parsed.email }, select: { id: true } })) {
     return { success: false, error: "A user with this email already exists." };
   }
-  await prisma.user.create({
+  const user = await prisma.user.create({
     data: { name: parsed.name, email: parsed.email, phone: parsed.phone, role_id: data.role_id, password: await bcrypt.hash(parsed.password, 10) },
   });
   revalidateUsers();
-  return { success: true, password: parsed.password };
+  return { success: true, password: parsed.password, id: user.id };
 }
 
 /** Name, email, phone and (optionally) a new password. The role is fixed: it ties the user to companies, teams and records. */

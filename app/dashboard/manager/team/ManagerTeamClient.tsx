@@ -1,5 +1,6 @@
 "use client";
 
+import { useCan } from "@/components/access/PermissionsProvider";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Modal } from "@/components/ui/Modal";
@@ -39,6 +40,8 @@ export function ManagerTeamClient({ performance, teamSize, targets, companies, s
   const [editing, setEditing] = useState<{ id: number; name: string; orgIds: number[] } | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
   const router = useRouter();
+  const canManageTeam = useCan("team.manage");
+  const canReassign = useCan("clients.reassign");
   const [isPending, startTransition] = useTransition();
 
   // Modals state
@@ -171,6 +174,7 @@ export function ManagerTeamClient({ performance, teamSize, targets, companies, s
           </p>
         </div>
 
+        {canManageTeam && (
         <button
           onClick={() => {
             setErrorMsg(null);
@@ -181,6 +185,7 @@ export function ManagerTeamClient({ performance, teamSize, targets, companies, s
           <UserPlus size={14} />
           <span>Add Salesman</span>
         </button>
+        )}
       </div>
 
       {/* Salesmen: performance + targets */}
@@ -193,7 +198,7 @@ export function ManagerTeamClient({ performance, teamSize, targets, companies, s
           <>
             <PerformanceReportButton salesmanId={row.id} salesmanName={row.name} compact />
             <LeaveButton userId={row.id} name={row.name} badge={leaveBadges[row.id]} />
-            {multiCompany && (
+            {canManageTeam && multiCompany && (
               <button
                 onClick={() => {
                   setEditError(null);
@@ -208,6 +213,7 @@ export function ManagerTeamClient({ performance, teamSize, targets, companies, s
                 <span className="tabular-nums">{(salesmanCompanies[row.id] ?? []).length}/{companies.length}</span>
               </button>
             )}
+            {canReassign && (
             <button
               onClick={() => {
                 setTransferError(null);
@@ -221,6 +227,8 @@ export function ManagerTeamClient({ performance, teamSize, targets, companies, s
             >
               <ArrowRightLeft size={15} />
             </button>
+            )}
+            {canManageTeam && (
             <button
               onClick={() => handleRemove(row.id, row.name)}
               disabled={isPending}
@@ -230,6 +238,7 @@ export function ManagerTeamClient({ performance, teamSize, targets, companies, s
             >
               <Trash2 size={15} />
             </button>
+            )}
           </>
         )}
       />

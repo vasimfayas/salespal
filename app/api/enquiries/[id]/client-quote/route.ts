@@ -1,7 +1,8 @@
+import { can } from "@/lib/access";
 import { NextResponse, type NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
 import { prisma } from "@/lib/prisma";
-import { getTokenUserId, hasRole } from "@/lib/scoping";
+import { getTokenUserId } from "@/lib/scoping";
 import { revalidateEnquiryPages } from "@/lib/enquiries";
 import { writeStoredFile } from "@/lib/company-documents";
 import { getEmailTemplate } from "@/lib/email-templates-db";
@@ -19,7 +20,7 @@ import { pdfFileName, prepareClientQuote } from "@/lib/client-quote-send";
 export async function POST(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
   if (!token) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (!hasRole(token, [1, 2, 3])) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!(await can(token, "enquiries.send_client"))) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const body = await request.json().catch(() => ({}));
   const edited = typeof body.subject === "string" && typeof body.body === "string" ? { subject: body.subject, body: body.body } : null;
   if (edited) {

@@ -1,5 +1,6 @@
 "use client";
 
+import { useCan } from "@/components/access/PermissionsProvider";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Building2, Download, Globe, Lock, LockOpen, Mail, Pencil, Phone, Plus, RotateCcw, Star, Trash2, Upload, UserRound, Users, X } from "lucide-react";
@@ -89,9 +90,10 @@ const selectClass =
 
 /**
  * The agents directory: add, edit and delete the agents enquiries are sent to for rates, and lock / unlock them.
- * `canEdit` off (accounts) leaves only the lock toggle.
  */
-export function AgentsClient({ agents, companies, canEdit = true }: { agents: AgentRow[]; companies: { id: number; name: string }[]; canEdit?: boolean }) {
+export function AgentsClient({ agents, companies }: { agents: AgentRow[]; companies: { id: number; name: string }[] }) {
+  const canEdit = useCan("agents.edit");
+  const canLock = useCan("agents.lock");
   const router = useRouter();
   const places = useLocations();
   const COUNTRIES = useMemo(() => [...new Set((places ?? []).map((l) => l.country))].sort(), [places]);
@@ -333,7 +335,7 @@ export function AgentsClient({ agents, companies, canEdit = true }: { agents: Ag
                       <Star className={a.is_top ? "fill-warning text-warning" : ""} />
                     </Button>
                   )}
-                  <Button
+                  {canLock && <Button
                     variant="ghost"
                     size="icon-sm"
                     onClick={() => toggleLock(a)}
@@ -341,7 +343,7 @@ export function AgentsClient({ agents, companies, canEdit = true }: { agents: Ag
                     title={a.locked ? "Unlock: enquiries can be sent to this agent" : "Lock: hide this agent when sending enquiries"}
                   >
                     {a.locked ? <LockOpen /> : <Lock />}
-                  </Button>
+                  </Button>}
                   {canEdit && (
                     <Button variant="ghost" size="icon-sm" onClick={() => open(a)} aria-label={`Edit ${a.name}`} title="Edit">
                       <Pencil />

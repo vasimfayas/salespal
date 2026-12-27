@@ -1,3 +1,4 @@
+import { requirePermission } from "@/lib/access";
 import { Suspense } from "react";
 import { getSalesPalSession } from "@/lib/auth";
 import { getClientsPage } from "@/lib/clients-list";
@@ -9,6 +10,7 @@ import { ManagerClientsList } from "../../manager/clients/ManagerClientsList";
 
 /** Owner / super admin: the clients assigned to them personally (they can add clients under any company). */
 export default async function AdminMyClientsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  await requirePermission("clients.view");
   const params = await searchParams;
   return (
     <>

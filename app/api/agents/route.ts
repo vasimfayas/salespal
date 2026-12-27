@@ -1,9 +1,10 @@
+import { can } from "@/lib/access";
 import { NextResponse, type NextRequest } from "next/server";
 import { revalidatePath } from "next/cache";
 import { getToken } from "next-auth/jwt";
 import { prisma } from "@/lib/prisma";
 import { hasRole } from "@/lib/scoping";
-import { AGENT_EDITOR_ROLES, agentForOrgWhere, parseAgent } from "@/lib/agents";
+import { agentForOrgWhere, parseAgent } from "@/lib/agents";
 import { companiesExist } from "@/lib/agents-page";
 
 /** Unlocked agents, by name (for the "Send to agent" picker). `?org_id=` keeps those that work for that company. */
@@ -18,7 +19,7 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
-  if (!token || !hasRole(token, AGENT_EDITOR_ROLES)) return NextResponse.json({ error: "Only managers can add agents" }, { status: 403 });
+  if (!token || !(await can(token, "agents.edit"))) return NextResponse.json({ error: "Only managers can add agents" }, { status: 403 });
   const parsed = parseAgent(await request.json());
   if ("error" in parsed) return NextResponse.json({ error: parsed.error }, { status: 400 });
   if (!(await companiesExist(parsed.orgIds))) return NextResponse.json({ error: "Select a valid company" }, { status: 400 });

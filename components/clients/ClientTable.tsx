@@ -1,5 +1,6 @@
 "use client";
 
+import { useCan } from "@/components/access/PermissionsProvider";
 import Link from "next/link";
 import { useState, Fragment } from "react";
 import { useRouter } from "next/navigation";
@@ -97,7 +98,7 @@ export function ClientTable({
   const filteredClients = clients;
 
   const router = useRouter();
-  const canReassign = !!assignees?.length;
+  const canReassign = useCan("clients.reassign") && !!assignees?.length;
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [targetId, setTargetId] = useState("");
   const [assigning, setAssigning] = useState(false);

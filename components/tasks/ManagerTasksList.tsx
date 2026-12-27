@@ -1,5 +1,6 @@
 "use client";
 
+import { useCan } from "@/components/access/PermissionsProvider";
 import { useState } from "react";
 import { Pagination } from "@/components/ui/Pagination";
 import { ClientPicker } from "@/components/clients/ClientPicker";
@@ -46,6 +47,7 @@ interface ManagerTasksListProps {
 
 export function ManagerTasksList({ data, salesmen, currentUser }: ManagerTasksListProps) {
   const router = useRouter();
+  const canAssign = useCan("tasks.assign");
 
   // Optimistic edits layered over the server page until router.refresh() delivers fresh rows.
   const [localTasks, setLocalTasks] = useState<UnifiedTask[]>(data.rows);
@@ -258,7 +260,7 @@ export function ManagerTasksList({ data, salesmen, currentUser }: ManagerTasksLi
       <StatusSelect task={task} updating={updatingTaskId === task.id} onChange={(status) => handleStatusChange(task.id, status)} />
     );
 
-  const deleteButton = (task: UnifiedTask) => (
+  const deleteButton = (task: UnifiedTask) => canAssign && (
     <button
       onClick={() => handleDeleteTask(task.id)}
       disabled={deletingTaskId === task.id}
@@ -584,7 +586,7 @@ export function ManagerTasksList({ data, salesmen, currentUser }: ManagerTasksLi
                 >
                   <option value="">Select who it is for...</option>
                   <option value={currentUser.id}>Myself (personal to-do)</option>
-                  {salesmen.map((s) => (
+                  {canAssign && salesmen.map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.name}
                     </option>

@@ -1,3 +1,4 @@
+import { requirePermission } from "@/lib/access";
 import { Suspense } from "react";
 import { getShippingRates } from "@/lib/cached-queries";
 import { getExchangeRates } from "@/lib/exchange-rates";
@@ -5,13 +6,14 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { ShippingRateTable } from "@/components/shipping-rates/ShippingRateTable";
 import { Skeleton } from "@/components/ui/Skeleton";
 
-export default function AccountantShippingRatesPage() {
+export default async function AccountantShippingRatesPage() {
+  await requirePermission("rates.view");
   return (
     <>
       <PageHeader
         title="Shipping Rates"
         subtitle="Maintain the rate card salesmen use to quote clients."
-      />
+     />
       <div className="mt-4">
         <Suspense fallback={<ShippingRatesSkeleton />}>
           <ShippingRatesSection />
@@ -23,7 +25,7 @@ export default function AccountantShippingRatesPage() {
 
 async function ShippingRatesSection() {
   const [rates, fx] = await Promise.all([getShippingRates(), getExchangeRates()]);
-  return <ShippingRateTable initialRates={rates} fx={fx} editable />;
+  return <ShippingRateTable initialRates={rates} fx={fx} />;
 }
 
 function ShippingRatesSkeleton() {

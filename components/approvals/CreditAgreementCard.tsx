@@ -1,3 +1,4 @@
+import { can } from "@/lib/access";
 import { prisma } from "@/lib/prisma";
 import { getApprovalViews } from "@/lib/approvals";
 import { getManagerOrgIds, getSalesmanOrgIds } from "@/lib/scoping";
@@ -26,7 +27,7 @@ export async function CreditAgreementCard({ clientId, user }: { clientId: number
   ]);
   if (!client) return null;
 
-  const canRequest = isOwnerRole(user.role_id) || user.role_id === 2 || user.role_id === 3;
+  const canRequest = await can(user, "clients.credit");
   const orgIds = !canRequest ? [] : isOwnerRole(user.role_id) ? null : user.role_id === 3 ? await getSalesmanOrgIds(user.id) : await getManagerOrgIds(user.id);
   const companies = canRequest
     ? await prisma.organization.findMany({ where: orgIds ? { id: { in: orgIds } } : {}, select: { id: true, name: true }, orderBy: { name: "asc" } })

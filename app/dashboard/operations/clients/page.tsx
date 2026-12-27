@@ -1,3 +1,4 @@
+import { requirePermission } from "@/lib/access";
 import { Suspense } from "react";
 import { getSalesPalSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -10,6 +11,7 @@ import { NoAssignedCompanies } from "@/components/accountant/AccountantCompanies
 
 /** Operations: every client of the companies they're assigned to, view only (they raise enquiries for them). */
 export default async function OperationsClientsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  await requirePermission("clients.view");
   const params = await searchParams;
   return (
     <>

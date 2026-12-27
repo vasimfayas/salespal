@@ -93,7 +93,14 @@ Defined in `lib/roles.ts` (seed list in `prisma/add-roles.sql`).
 | 4 | Accountant | `/dashboard/accountant` | Orders and enquiries of companies in `accountant_org` |
 | 5 | Operations | `/dashboard/operations/enquiries` | Enquiries, clients (view only) and shipping rates of companies in `operations_org`; raise enquiries for any of those clients (owned by the client's salesman: `enquiryOwnerId`, `lib/enquiry-owner.ts`; the history notes "Raised by … (operations)") and quote / requote |
 
-`isOwnerRole()` is true for roles 1 and 6. The menu per role is `lib/nav-config.ts`; icons and grouping are in `components/layout/nav-meta.ts`.
+`isOwnerRole()` is true for roles 1 and 6. The menu per role is `lib/nav-config.ts`; icons, grouping and the permission each link needs are in `components/layout/nav-meta.ts`.
+
+**Access roles and permissions.** The id above (the *base*) decides which records a user sees and which page tree they get. What they may do comes from permissions (`lib/permissions.ts`: key, label, which bases have it by default, which bases have a screen for it).
+- `users.access_role_id` is the main role (same base as the user; null = the built-in role). `user_access_roles` holds extra roles: permissions only, any base.
+- Effective permissions = everything the roles grant, limited to what the user's base has a screen for. Super admin always has all.
+- A built-in role follows the defaults in code until its first tick is changed (`access_roles.customised`).
+- Server: `can(user, key)` in route handlers and actions, `requirePermission(key)` at the top of pages (redirects to `/dashboard/no-access`), both in `lib/access.ts`. Read from the database once per request, so changes apply on the next click. Browser: `useCan(key)` (`components/access/PermissionsProvider.tsx`) only hides buttons and links.
+- Only the super admin manages roles: `/dashboard/admin/roles` and the role pickers on Users (`lib/actions/role-actions.ts`).
 
 ### 4.2 Sign-in
 
@@ -196,6 +203,10 @@ Table name in the database is in brackets. Types are the Prisma types. `?` means
 
 **Role** [`roles`]: `id` (fixed ids 1 to 6), `name` unique.
 
+**AccessRole** [`access_roles`]: `name` unique, `base_role_id` (1 to 5), `permissions` (keys from `lib/permissions.ts`), `builtin`, `customised` (false on a built-in role = follow the defaults in code). Built-in rows are added when the super admin first opens Roles or Users.
+
+**UserAccessRole** [`user_access_roles`]: PK (`user_id`, `role_id`). A user's extra roles.
+
 **Organization** [`organizations`] (a company)
 | Column | Type | Notes |
 |---|---|---|
@@ -209,7 +220,7 @@ Table name in the database is in brackets. Types are the Prisma types. `?` means
 | default_sea_port, default_airport, default_land | String? | Home place per mode (location label). A new enquiry puts it in To on import, From on export (`companyHomeFor`, `types/company.ts`; autofill: `hooks/useHomeRoute.ts`, used by `EnquiryForm` and `QuickEnquiryDialog`) |
 | created_at | DateTime | |
 
-**User** [`users`]: `id`, `name`, `role_id` to Role, `email` unique, `password` (bcrypt hash), `phone?`. Many relations (assigned clients, tasks, orders created and so on).
+**User** [`users`]: `id`, `name`, `role_id` to Role (the base), `access_role_id?` to AccessRole (main role, null = built-in), `email` unique, `password` (bcrypt hash), `phone?`. Many relations (assigned clients, tasks, orders created and so on).
 
 **ManagerOrg** [`manager_org`]: PK (`manager_id`, `org_id`). Manager runs the company. Deleting cascades to that company's team rows.
 
@@ -384,12 +395,12 @@ All under `app/dashboard/<role>/`. Each role has its own tree.
 
 | Role | Pages |
 |---|---|
-| admin | (overview; `?period=` this_month, quarter, or a calendar month `YYYY-MM`, see `lib/dashboard-period.ts`), overview/[kind] (drill-through lists), overview/company/[id] (one company: clients by status now and its client status history), accounts, locations (owner / super admin), email-templates (owner / super admin), control-panel (super admin only: imports + reverse, deployments, errors), agents, approvals, clients, clients/[id], companies, enquiries, my-clients (owner / super admin's own clients), orders (owner / super admin), reports, salesmen, shipping-rates, tasks (owner / super admin), users |
+| admin | roles (super admin only), (overview; `?period=` this_month, quarter, or a calendar month `YYYY-MM`, see `lib/dashboard-period.ts`), overview/[kind] (drill-through lists), overview/company/[id] (one company: clients by status now and its client status history), accounts, locations (owner / super admin), email-templates (owner / super admin), control-panel (super admin only: imports + reverse, deployments, errors), agents, approvals, clients, clients/[id], companies, enquiries, my-clients (owner / super admin's own clients), orders (owner / super admin), reports, salesmen, shipping-rates, tasks (owner / super admin), users |
 | manager | (team overview), my-overview, team, team/[salesmanId], tasks, my-clients, clients, clients/[id], salesmen, enquiries, orders, shipping-rates, agents, approvals, reports |
 | salesman | dashboard-org, (overview), tasks, clients, clients/[id], enquiries, orders, orders/[id] |
 | accountant | (dashboard), enquiries, orders, shipping-rates, agents, approvals |
 | operations | enquiries, shipping-rates |
-| all roles | `/dashboard/calendar` (task calendar: month / week / year, opened from the top bar icon; data from `lib/calendar.ts` via `GET /api/calendar`) |
+| all roles | `/dashboard/no-access`, `/dashboard/calendar` (task calendar: month / week / year, opened from the top bar icon; data from `lib/calendar.ts` via `GET /api/calendar`) |
 | public | `/login`, `/enquiry-form/[token]`, `/agent-quote/[token]`, `/quote/[token]` (client quote: accept one option) |
 
 Data for dashboards is assembled in `lib/admin-dashboard.ts`, `manager-dashboard.ts`, `accountant-dashboard.ts`, `owner-accounts.ts`, `performance.ts`, `pipeline-metrics.ts`, and streamed section by section with `Suspense` (`components/dashboard/*Sections.tsx`). Owner company cards: onboarded / lost count clients that entered that status in the period (`getAdminCompanyEntries`, same rule as the top cards), active leads are right now, order value is the period; "Top performer" is the company with the highest order value in the period, and with exactly two companies the other is "Needs attention".
@@ -419,7 +430,7 @@ Data for dashboards is assembled in `lib/admin-dashboard.ts`, `manager-dashboard
 
 Server actions (`lib/actions/`) cover company, user, manager-team and approval changes made from forms.
 
-Convention: handlers call `getSalesPalSession()`, return `401` when there is no session, check the role, then use a scope helper from section 4.3.
+Convention: handlers call `getSalesPalSession()`, return `401` when there is no session, check the permission with `can()` (section 4.1; the roles named above are the defaults), then use a scope helper from section 4.3.
 
 ## 8. Files and uploads
 
