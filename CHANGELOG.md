@@ -2,6 +2,11 @@
 
 Newest first. Types: Added, Changed, Fixed. Tag each release `vX.Y.Z` (fix = patch, feature = minor, breaking = major).
 
+## 1.17.1 - 2026-12-27
+
+### Added
+- Quick enquiry: optional truck type for road (reefer, flatbed, LTL and the rest). It is already chosen when the details are completed; a reefer's temperature is asked for there.
+
 ## 1.17.0 - 2026-12-27
 
 Deploy note: run `prisma db push` on the live database before this version starts (adds `access_roles`, `user_access_roles` and `users.access_role_id`; nothing is removed).

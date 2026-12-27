@@ -9,7 +9,7 @@ import { parseQuickExtraModes, enquiryDetailsData, parseEnquiryDetails } from "@
 import { modeOptionData } from "@/lib/enquiry-modes";
 import { enquiryOwnerId } from "@/lib/enquiry-owner";
 import { parseQuoteLines } from "@/lib/quote-lines";
-import { clearanceJobRefs, enquiryModes, enquiryRef, MAX_CONTAINERS_PER_TYPE, primaryContainer, readContainers } from "@/types/enquiry";
+import { clearanceJobRefs, enquiryModes, enquiryRef, MAX_CONTAINERS_PER_TYPE, primaryContainer, readContainers, truckTypes } from "@/types/enquiry";
 
 export async function GET(request: NextRequest) {
   const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
@@ -120,7 +120,10 @@ function quickDetails(body: Record<string, unknown>) {
   // Sea: optional FCL counts; reefer temperatures etc. are asked for when the details are completed.
   const containers = body.mode === "sea" ? readContainers(body.containers) : [];
   if (containers.some((c) => c.qty > MAX_CONTAINERS_PER_TYPE)) return { error: `Container quantities must be whole numbers from 1 to ${MAX_CONTAINERS_PER_TYPE}` };
-  const equipment = containers.length ? { containers, service_type: primaryContainer(containers) } : {};
+  // Land: an optional truck type.
+  const truckType = body.mode === "land" ? String(body.truck_type ?? "") : "";
+  if (truckType && !truckTypes.includes(truckType as never)) return { error: "Select a truck type" };
+  const equipment = containers.length ? { containers, service_type: primaryContainer(containers) } : truckType ? { truck_type: truckType } : {};
   const direction = body.direction === "export" ? "export" : body.direction === "import" ? "import" : null;
   const extras = parseQuickExtraModes(body.extra_modes, body.mode as string);
   if ("error" in extras) return extras;

@@ -8,8 +8,8 @@ import { Button } from "@/components/ui/Button";
 import { Modal, ModalFooter, ModalHeader } from "@/components/ui/Modal";
 import { Select } from "@/components/ui/Select";
 import { Switch } from "@/components/ui/Switch";
-import { clearanceJobRefs, containersLabel, type ContainerCount } from "@/types/enquiry";
-import { ContainerChips } from "@/components/enquiries/ModeEquipmentFields";
+import { clearanceJobRefs, containersLabel, truckTypeLabels, truckTypes, type ContainerCount } from "@/types/enquiry";
+import { ChoiceChips, ContainerChips } from "@/components/enquiries/ModeEquipmentFields";
 import { clientStatusLabel } from "@/types/client";
 import type { EnquiryCompany } from "@/types/company";
 import { enquiryCompany, useHomeRoute } from "@/hooks/useHomeRoute";
@@ -62,6 +62,7 @@ export function QuickEnquiryDialog({
   const [direction, setDirection] = useState("import");
   const [clearanceOnly, setClearanceOnly] = useState(false);
   const [containers, setContainers] = useState<ContainerCount[]>([]);
+  const [truckType, setTruckType] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [extras, setExtras] = useState<QuickExtra[]>([]);
@@ -83,6 +84,7 @@ export function QuickEnquiryDialog({
     setDirection("import");
     setClearanceOnly(false);
     setContainers([]);
+    setTruckType("");
     setFrom("");
     setTo("");
     setExtras([]);
@@ -100,7 +102,7 @@ export function QuickEnquiryDialog({
       const res = await fetch("/api/enquiries", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ quick: true, client_id: client.id, org_id: orgId ? Number(orgId) : null, mode, direction, from, to, clearance_only: clearanceOnly, containers: mode === "sea" ? containers : [], extra_modes: extras }),
+        body: JSON.stringify({ quick: true, client_id: client.id, org_id: orgId ? Number(orgId) : null, mode, direction, from, to, clearance_only: clearanceOnly, containers: mode === "sea" ? containers : [], truck_type: mode === "land" ? truckType : "", extra_modes: extras }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || `Couldn't save the enquiry (server error ${res.status})`);
@@ -200,6 +202,17 @@ export function QuickEnquiryDialog({
               </span>
               <ContainerChips value={containers} onChange={setContainers} />
             </div>
+          )}
+          {mode === "land" && (
+            <fieldset>
+              <legend className="mb-1.5 text-sm font-medium text-foreground">Truck type (optional)</legend>
+              <ChoiceChips
+                name="quick-truck-type"
+                value={truckType}
+                onChange={setTruckType}
+                options={[{ value: "", label: "Not decided" }, ...truckTypes.map((t) => ({ value: t, label: truckTypeLabels[t] }))]}
+              />
+            </fieldset>
           )}
           <div className="rounded-control border border-border p-3">
             <Switch

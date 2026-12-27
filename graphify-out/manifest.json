@@ -198,9 +198,9 @@
     "semantic_hash": ""
   },
   "app/api/enquiries/route.ts": {
-    "mtime": 1798373683.6981552,
-    "seen": 1798374176.336323,
-    "ast_hash": "ffdb28a869e0e35856ff7879f60291e8",
+    "mtime": 1798376877.4268408,
+    "seen": 1798376993.33313,
+    "ast_hash": "e61cc88ddf78e126d6faad590732a603",
     "semantic_hash": ""
   },
   "app/api/enquiries/send-to-client/route.ts": {
@@ -1950,9 +1950,9 @@
     "semantic_hash": ""
   },
   "package.json": {
-    "mtime": 1796548110.7051039,
-    "seen": 1798374176.3445592,
-    "ast_hash": "a274845f33b5082eca2e5f373bf6b943",
+    "mtime": 1798376495.7784262,
+    "seen": 1798376993.343443,
+    "ast_hash": "d123e9deb6b68a92282b22e8a01c8bf2",
     "semantic_hash": ""
   },
   "postcss.config.mjs": {
@@ -2412,15 +2412,15 @@
     "semantic_hash": ""
   },
   "CHANGELOG.md": {
-    "mtime": 1796548110.5780787,
-    "seen": 1798374176.3452852,
-    "ast_hash": "40bf17df84bd850e65590b6a7c397b95",
+    "mtime": 1798376495.778215,
+    "seen": 1798376993.345275,
+    "ast_hash": "defde2c07917c0c100ab5e86b9549f2f",
     "semantic_hash": ""
   },
   "docs/ARCHITECTURE.md": {
-    "mtime": 1798374113.1599638,
-    "seen": 1798374176.345323,
-    "ast_hash": "2254e2d3e4dca17fa27a5836ab5dac33",
+    "mtime": 1798376909.5188785,
+    "seen": 1798376993.345315,
+    "ast_hash": "94f5235341d180cce1e7f9a99963e93f",
     "semantic_hash": ""
   },
   "docs/bugs/BUGS.md": {
@@ -2760,9 +2760,9 @@
     "semantic_hash": ""
   },
   "components/enquiries/QuickEnquiryDialog.tsx": {
-    "mtime": 1796548110.5929139,
-    "seen": 1798374176.340481,
-    "ast_hash": "bbc62dc30fe458fe9dd21e64661a313f",
+    "mtime": 1798376877.426598,
+    "seen": 1798376993.339149,
+    "ast_hash": "bc93b6553f19ab0f9b73c45d496ea7c9",
     "semantic_hash": ""
   },
   "components/enquiries/CopyRefButton.tsx": {
@@ -2874,9 +2874,9 @@
     "semantic_hash": ""
   },
   "components/enquiries/ModeEquipmentFields.tsx": {
-    "mtime": 1796548110.5923872,
-    "seen": 1798374176.340479,
-    "ast_hash": "3f270055570dddb07bb371a6a0b7a5fa",
+    "mtime": 1798376877.4260771,
+    "seen": 1798376993.339147,
+    "ast_hash": "9d04ab27c71a89ec8234647ee5356633",
     "semantic_hash": ""
   },
   "lib/enquiry-modes.ts": {
@@ -3081,6 +3081,12 @@
     "mtime": 1798373453.5862355,
     "seen": 1798374176.3453739,
     "ast_hash": "c699aef9630119558470f4504bb0bafe",
+    "semantic_hash": ""
+  },
+  "docs/superpowers/plans/2026-12-27-approval-flows-master-queue-release-2.md": {
+    "mtime": 1798376747.662429,
+    "seen": 1798376993.3453948,
+    "ast_hash": "5a1a57f5d18617d246e8489e1dababe4",
     "semantic_hash": ""
   }
 }

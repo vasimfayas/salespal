@@ -69,7 +69,7 @@ export function JobRefSelect({ id, mode, value, onChange }: { id: string; mode: 
 }
 
 /** Radio chips: one click to choose, real radio inputs so the browser's `required` check still works. */
-function ChoiceChips({
+export function ChoiceChips({
   name,
   value,
   onChange,
